@@ -1,0 +1,42 @@
+; *************************************************************
+; * 分散加载文件: STM32H723VGT6 (1MB Flash, 564KB RAM)
+; *
+; *  RAM 布局:
+; *    0x20000000  DTCM     128KB  默认 RW/ZI/栈/堆（CPU 专用，最快）
+; *    0x24000000  AXI SRAM  320KB  前 4KB 为 .dma_buffer（MPU 标为 Non-Cacheable，
+; *                                  DMA 缓冲区放这里，免 Cache 维护）
+; *    0x30000000  SRAM_D2    32KB  备用
+; *    0x38000000  SRAM_D3    16KB  备用
+; *
+; *  注意: DMA1/DMA2 访问不了 DTCM，DMA 缓冲区必须放 AXI SRAM / SRAM_D2。
+; *************************************************************
+
+LR_IROM1 0x08000000 0x00100000  {
+  ER_IROM1 0x08000000 0x00100000  {
+    *.o (RESET, +First)
+    *(InRoot$$Sections)
+    *.o (.bsp_device_a)       ; bsp_device 链接期注册表：头哨兵
+    *.o (.bsp_device_b)       ;   各设备结构体按字典序自动排进这段区间
+    *.o (.bsp_device_z)       ; bsp_device 链接期注册表：尾哨兵
+    *.o (.bsp_initcall_a)     ; 自动初始化注册表：头哨兵
+    *.o (.bsp_initcall_b1)    ;   level 1 BOARD（板级基础）
+    *.o (.bsp_initcall_b2)    ;   level 2 DEVICE（外设 open）
+    *.o (.bsp_initcall_b3)    ;   level 3 SERVICE（中间件）
+    *.o (.bsp_initcall_b4)    ;   level 4 APP（任务创建）
+    *.o (.bsp_initcall_c)     ; 自动初始化注册表：尾哨兵
+    .ANY (+RO)
+    .ANY (+XO)
+  }
+
+  RW_IRAM1 0x20000000 0x00020000  {   ; DTCM 128KB：默认数据区
+    .ANY (+RW +ZI)
+  }
+
+  RW_DMA 0x24000000 0x00001000  {     ; AXI SRAM 前 4KB：DMA 专用
+    *.o (.dma_buffer)
+  }
+
+  RW_IRAM2 0x24001000 0x0004F000  {   ; 剩余 AXI SRAM，可用 .axi_ram 段显式使用
+    .ANY (.axi_ram)
+  }
+}

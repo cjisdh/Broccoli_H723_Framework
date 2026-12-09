@@ -1,0 +1,18 @@
+# Keil MDK-ARM 编译输出与临时文件
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+MDK-ARM/DebugConfig/
+MDK-ARM/build.log
+MDK-ARM/*.lst
+MDK-ARM/*.uvguix*
+MDK-ARM/*.uvoptx
+*.bak
+*.dep
+*.crf
+*.scvd
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
