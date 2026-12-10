@@ -22,8 +22,7 @@
 #define XLOG_LEVEL   XLOG_LVL_DEBUG
 #endif
 
-void xlog_init(void);
-void xlog_print(uint8_t lvl, const char *tag, const char *fmt, ...);
+int xlog_init(void);void xlog_print(uint8_t lvl, const char *tag, const char *fmt, ...);
 
 #define XLOGE(tag, fmt, ...) do { if (XLOG_LEVEL >= XLOG_LVL_ERROR) xlog_print(XLOG_LVL_ERROR, tag, fmt, ##__VA_ARGS__); } while (0)
 #define XLOGW(tag, fmt, ...) do { if (XLOG_LEVEL >= XLOG_LVL_WARN)  xlog_print(XLOG_LVL_WARN,  tag, fmt, ##__VA_ARGS__); } while (0)

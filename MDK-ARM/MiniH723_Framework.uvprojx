@@ -370,7 +370,7 @@
             <ScatterFile>./h723_flash.sct</ScatterFile>
             <IncludeLibs></IncludeLibs>
             <IncludeLibsPath></IncludeLibsPath>
-            <Misc>--diag_suppress=L6329 --keep bsp_led.o(.bsp_device_b) --keep bsp_key.o(.bsp_device_b) --keep bsp_uart.o(.bsp_device_b) --keep bsp_flash.o(.bsp_device_b) --keep bsp_iwdg.o(.bsp_device_b) --keep bsp_gpio.o(.bsp_device_b) --keep bsp_tim.o(.bsp_device_b) --keep bsp_init.o(.bsp_initcall_b1) --keep bsp_led.o(.bsp_initcall_b2) --keep bsp_key.o(.bsp_initcall_b2) --keep bsp_uart.o(.bsp_initcall_b2) --keep bsp_flash.o(.bsp_initcall_b2) --keep bsp_iwdg.o(.bsp_initcall_b2) --keep bsp_gpio.o(.bsp_initcall_b2) --keep bsp_tim.o(.bsp_initcall_b2) --keep xlog.o(.bsp_initcall_b3) --keep app_led.o(.bsp_initcall_b4) --keep app_comm.o(.bsp_initcall_b4) --keep app_monitor.o(.bsp_initcall_b4)</Misc>
+            <Misc>--diag_suppress=L6329 --keep bsp_led.o(.bsp_device_b) --keep bsp_key.o(.bsp_device_b) --keep bsp_uart.o(.bsp_device_b) --keep bsp_flash.o(.bsp_device_b) --keep bsp_iwdg.o(.bsp_device_b) --keep bsp_tim.o(.bsp_device_b) --keep bsp_init.o(.bsp_initcall_b1) --keep bsp_led.o(.bsp_initcall_b2) --keep bsp_key.o(.bsp_initcall_b2) --keep h7_uart.o(.bsp_initcall_b2) --keep h7_flash.o(.bsp_initcall_b2) --keep h7_tim.o(.bsp_initcall_b2) --keep xlog.o(.bsp_initcall_b3) --keep app_led.o(.bsp_initcall_b4) --keep app_comm.o(.bsp_initcall_b4) --keep app_monitor.o(.bsp_initcall_b4)</Misc>
             <LinkerInputFile></LinkerInputFile>
             <DisabledWarnings></DisabledWarnings>
           </LDads>
@@ -446,11 +446,6 @@
               <FilePath>../bsp/bsp_iwdg.c</FilePath>
             </File>
             <File>
-              <FileName>bsp_gpio.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../bsp/bsp_gpio.c</FilePath>
-            </File>
-            <File>
               <FileName>bsp_tim.c</FileName>
               <FileType>1</FileType>
               <FilePath>../bsp/bsp_tim.c</FilePath>
@@ -460,16 +455,6 @@
         <Group>
           <GroupName>STM32H7</GroupName>
           <Files>
-            <File>
-              <FileName>h7_led.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../stm32h7/h7_led.c</FilePath>
-            </File>
-            <File>
-              <FileName>h7_key.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>../stm32h7/h7_key.c</FilePath>
-            </File>
             <File>
               <FileName>h7_uart.c</FileName>
               <FileType>1</FileType>

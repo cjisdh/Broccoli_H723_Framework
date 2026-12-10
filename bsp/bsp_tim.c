@@ -1,9 +1,8 @@
 /**
  * @file bsp_tim.c
- * @brief 基础定时器设备（TIM7）：init 配硬件，open 启动，close 停止
+ * @brief 基础定时器设备（TIM7）：open 启动，close 停止
  *
  * 槽位语义：
- *   init()    硬件初始化（开机自动执行，不启动）
  *   open()    按默认频率启动周期中断（使能）
  *   close()   停止计数（失能）
  *   read()    返回已流逝的周期数（运行状态查询，buf/pos 忽略）
@@ -11,19 +10,12 @@
  */
 #include "bsp_tim.h"
 #include "h7_board.h"
-#include "bsp_init.h"
 
 #define BSP_TIM_DEFAULT_HZ   1000   /* open 时的默认频率 */
 
 static const bsp_tim_ops_t *tim_ops(const bsp_device_t *dev)
 {
   return (const bsp_tim_ops_t *)dev->platform;
-}
-
-static int32_t tim_init(const bsp_device_t *dev)
-{
-  tim_ops(dev)->init();
-  return 0;
 }
 
 static int32_t tim_open(const bsp_device_t *dev)
@@ -66,17 +58,9 @@ static int32_t tim_control(const bsp_device_t *dev, uint32_t cmd, void *arg)
 BSP_DEVICE_REGISTER(s_tim_device) = {
   .name     = "tim",
   .platform = &h7_tim_ops,
-  .init     = tim_init,
   .open     = tim_open,
   .close    = tim_close,
   .read     = tim_read,
   .write    = NULL,
   .control  = tim_control,
 };
-
-/* ---- 自动初始化（level 2 DEVICE）：只配硬件，启动由应用 open ---- */
-static int tim_auto_init(void)
-{
-  return (int)bsp_device_init("tim");
-}
-BSP_DEVICE_INIT(tim_auto_init);

@@ -7,9 +7,10 @@
 
 static const char lvl_char[] = {'E', 'W', 'I', 'D'};
 
-void xlog_init(void)
+int xlog_init(void)
 {
   xlog_print(XLOG_LVL_INFO, "XLOG", "log system ready");
+  return 0;
 }
 
 void xlog_print(uint8_t lvl, const char *tag, const char *fmt, ...)
@@ -34,9 +35,4 @@ void xlog_print(uint8_t lvl, const char *tag, const char *fmt, ...)
 }
 
 /* ---- 自动初始化（level 3 SERVICE）：依赖设备层（level 2）已就绪 ---- */
-static int xlog_service_init(void)
-{
-  xlog_init();
-  return 0;
-}
-BSP_SERVICE_INIT(xlog_service_init);
+BSP_SERVICE_INIT(xlog_init);

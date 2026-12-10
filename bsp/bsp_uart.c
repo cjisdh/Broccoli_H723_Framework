@@ -1,9 +1,11 @@
 /**
  * @file bsp_uart.c
- * @brief 串口设备：init 只配硬件，open/close 使能/失能接收
+ * @brief 串口设备：open/close 使能/失能接收；接收环形缓冲等"功能代码"在本层
+ *
+ * 平台层（h7_uart.c）只放协议层：硬件配置、DMA/中断、原始收发，
+ * 收到数据通过回调上抛；本文件持有环形缓冲，回调里写入，read() 读出。
  *
  * 槽位语义（流设备，pos 忽略）：
- *   init()   硬件初始化（句柄/GPIO/DMA/环形缓冲），开机自动执行
  *   open()   使能接收（DMA + 空闲中断）
  *   close()  停止接收
  *   read()   从环形缓冲读数据，返回实际字节数
@@ -11,21 +13,29 @@
  */
 #include "bsp_uart.h"
 #include "h7_board.h"
-#include "bsp_init.h"
+#include "ring_buf.h"
+
+/* 接收环形缓冲：平台层回调里写入，read() 读出。CPU 侧缓冲放普通 RAM 即可 */
+#define UART_RX_RB_SIZE   1024
+static uint8_t    s_uart_rx_rb_mem[UART_RX_RB_SIZE];
+/* 直接静态初始化，无需 init 函数：head/tail 归零即空 */
+static ring_buf_t s_uart_rx_rb = { s_uart_rx_rb_mem, UART_RX_RB_SIZE, 0, 0 };
 
 static const bsp_uart_ops_t *uart_ops(const bsp_device_t *dev)
 {
   return (const bsp_uart_ops_t *)dev->platform;
 }
 
-static int32_t uart_init(const bsp_device_t *dev)
+/* 平台层 DMA 空闲中断上抛的原始数据，写入环形缓冲 */
+static void uart_on_rx(const uint8_t *data, uint32_t len)
 {
-  uart_ops(dev)->init();
-  return 0;
+  ring_buf_write(&s_uart_rx_rb, data, len);
 }
 
 static int32_t uart_open(const bsp_device_t *dev)
 {
+  /* 把本层的接收回调注册给平台层，之后平台层每收到原始数据就上抛到这里 */
+  uart_ops(dev)->set_rx_callback(uart_on_rx);
   uart_ops(dev)->rx_start();
   return 0;
 }
@@ -38,8 +48,8 @@ static int32_t uart_close(const bsp_device_t *dev)
 
 static int32_t uart_read(const bsp_device_t *dev, uint32_t pos, void *buf, uint32_t size)
 {
-  (void)pos;
-  return uart_ops(dev)->read((uint8_t *)buf, size);
+  (void)dev; (void)pos;
+  return (int32_t)ring_buf_read(&s_uart_rx_rb, (uint8_t *)buf, size);
 }
 
 static int32_t uart_write(const bsp_device_t *dev, uint32_t pos, const void *buf, uint32_t size)
@@ -52,7 +62,6 @@ static int32_t uart_write(const bsp_device_t *dev, uint32_t pos, const void *buf
 BSP_DEVICE_REGISTER(s_uart_device) = {
   .name     = "uart",
   .platform = &h7_uart_ops,
-  .init     = uart_init,
   .open     = uart_open,
   .close    = uart_close,
   .read     = uart_read,
@@ -60,9 +69,3 @@ BSP_DEVICE_REGISTER(s_uart_device) = {
   .control  = NULL,
 };
 
-/* ---- 自动初始化（level 2 DEVICE）：只配硬件，使能接收由应用 open ---- */
-static int uart_auto_init(void)
-{
-  return (int)bsp_device_init("uart");
-}
-BSP_DEVICE_INIT(uart_auto_init);

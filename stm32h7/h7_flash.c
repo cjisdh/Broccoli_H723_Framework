@@ -7,6 +7,7 @@
  * 后续移植 SFUD + FlashDB 时，SFUD 的 spi_xfer 移植接口在这一层对接。
  */
 #include "h7_board.h"
+#include "bsp_init.h"
 
 SPI_HandleTypeDef hspi1;
 
@@ -15,43 +16,6 @@ SPI_HandleTypeDef hspi1;
 
 #define CMD_READ_JEDEC_ID   0x9F
 #define CMD_READ_DATA       0x03
-
-static void h7_flash_init(void)
-{
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
-
-  __HAL_RCC_GPIOD_CLK_ENABLE();
-
-  /* 片选 PD6，软件控制，默认拉高 */
-  GPIO_InitStruct.Pin   = GPIO_PIN_6;
-  GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull  = GPIO_PULLUP;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-  HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
-  FLASH_CS_HIGH();
-
-  /* SPI1: 模式0, 8bit, MSB。内核时钟 275MHz / 8 = 34.3MHz */
-  hspi1.Instance                       = SPI1;
-  hspi1.Init.Mode                      = SPI_MODE_MASTER;
-  hspi1.Init.Direction                 = SPI_DIRECTION_2LINES;
-  hspi1.Init.DataSize                  = SPI_DATASIZE_8BIT;
-  hspi1.Init.CLKPolarity               = SPI_POLARITY_LOW;
-  hspi1.Init.CLKPhase                  = SPI_PHASE_1EDGE;
-  hspi1.Init.NSS                       = SPI_NSS_SOFT;
-  hspi1.Init.BaudRatePrescaler         = SPI_BAUDRATEPRESCALER_8;
-  hspi1.Init.FirstBit                  = SPI_FIRSTBIT_MSB;
-  hspi1.Init.TIMode                    = SPI_TIMODE_DISABLE;
-  hspi1.Init.CRCCalculation            = SPI_CRCCALCULATION_DISABLE;
-  hspi1.Init.FifoThreshold             = SPI_FIFO_THRESHOLD_01DATA;
-  hspi1.Init.MasterKeepIOState         = SPI_MASTER_KEEP_IO_STATE_ENABLE;
-  hspi1.Init.MasterReceiverAutoSusp    = SPI_MASTER_RX_AUTOSUSP_DISABLE;
-  hspi1.Init.MasterSSIdleness          = SPI_MASTER_SS_IDLENESS_00CYCLE;
-  hspi1.Init.MasterInterDataIdleness   = SPI_MASTER_INTERDATA_IDLENESS_00CYCLE;
-  if (HAL_SPI_Init(&hspi1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-}
 
 static uint32_t h7_flash_read_id(void)
 {
@@ -91,7 +55,48 @@ static int32_t h7_flash_read(uint32_t addr, uint8_t *buf, uint32_t len)
 }
 
 const bsp_flash_ops_t h7_flash_ops = {
-  .init    = h7_flash_init,
   .read_id = h7_flash_read_id,
   .read    = h7_flash_read,
 };
+
+/* ---- 开机自动初始化（level 2 DEVICE） ----
+ * init 直接注册进 initcall 表。配置 SPI + CS 引脚，
+ * Flash 常驻可用，无需 open。 */
+static int h7_flash_init(void)
+{
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  __HAL_RCC_GPIOD_CLK_ENABLE();
+
+  /* 片选 PD6，软件控制，默认拉高 */
+  GPIO_InitStruct.Pin   = GPIO_PIN_6;
+  GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull  = GPIO_PULLUP;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+  FLASH_CS_HIGH();
+
+  /* SPI1: 模式0, 8bit, MSB。内核时钟 275MHz / 8 = 34.3MHz */
+  hspi1.Instance                       = SPI1;
+  hspi1.Init.Mode                      = SPI_MODE_MASTER;
+  hspi1.Init.Direction                 = SPI_DIRECTION_2LINES;
+  hspi1.Init.DataSize                  = SPI_DATASIZE_8BIT;
+  hspi1.Init.CLKPolarity               = SPI_POLARITY_LOW;
+  hspi1.Init.CLKPhase                  = SPI_PHASE_1EDGE;
+  hspi1.Init.NSS                       = SPI_NSS_SOFT;
+  hspi1.Init.BaudRatePrescaler         = SPI_BAUDRATEPRESCALER_8;
+  hspi1.Init.FirstBit                  = SPI_FIRSTBIT_MSB;
+  hspi1.Init.TIMode                    = SPI_TIMODE_DISABLE;
+  hspi1.Init.CRCCalculation            = SPI_CRCCALCULATION_DISABLE;
+  hspi1.Init.FifoThreshold             = SPI_FIFO_THRESHOLD_01DATA;
+  hspi1.Init.MasterKeepIOState         = SPI_MASTER_KEEP_IO_STATE_ENABLE;
+  hspi1.Init.MasterReceiverAutoSusp    = SPI_MASTER_RX_AUTOSUSP_DISABLE;
+  hspi1.Init.MasterSSIdleness          = SPI_MASTER_SS_IDLENESS_00CYCLE;
+  hspi1.Init.MasterInterDataIdleness   = SPI_MASTER_INTERDATA_IDLENESS_00CYCLE;
+  if (HAL_SPI_Init(&hspi1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  return 0;
+}
+BSP_DEVICE_INIT(h7_flash_init);

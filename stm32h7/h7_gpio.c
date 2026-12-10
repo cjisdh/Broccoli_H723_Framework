@@ -27,6 +27,18 @@ static void h7_gpio_init_output(void *port, uint16_t pin)
   HAL_GPIO_Init((GPIO_TypeDef *)port, &GPIO_InitStruct);
 }
 
+static void h7_gpio_init_input(void *port, uint16_t pin)
+{
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  gpio_clk_enable((GPIO_TypeDef *)port);
+
+  GPIO_InitStruct.Pin  = pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;   /* 按键类输入默认上拉 */
+  HAL_GPIO_Init((GPIO_TypeDef *)port, &GPIO_InitStruct);
+}
+
 static void h7_gpio_write(void *port, uint16_t pin, uint8_t level)
 {
   HAL_GPIO_WritePin((GPIO_TypeDef *)port, pin,
@@ -45,6 +57,7 @@ static void h7_gpio_toggle(void *port, uint16_t pin)
 
 const bsp_gpio_ops_t h7_gpio_ops = {
   .init_output = h7_gpio_init_output,
+  .init_input  = h7_gpio_init_input,
   .write       = h7_gpio_write,
   .read        = h7_gpio_read,
   .toggle      = h7_gpio_toggle,

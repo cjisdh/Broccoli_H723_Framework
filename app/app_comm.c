@@ -66,7 +66,7 @@ static void comm_task(void *arg)
 /* 自动初始化（level 4 APP）：open 使能串口接收 + 订阅主题 + 注册心跳 + 创建任务 */
 static int app_comm_init(void)
 {
-  bsp_device_open("uart");  /* open = 使能接收（init 只配硬件，见 bsp_uart.c） */
+  bsp_device_open("uart");  /* open = 使能接收（硬件配置见 h7_uart.c） */
   bus_subscribe(BUS_TOPIC_UART_RX, on_uart_rx);
   bus_subscribe(BUS_TOPIC_KEY, on_key);
   app_monitor_register(&hb_comm);

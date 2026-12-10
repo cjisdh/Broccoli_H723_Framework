@@ -17,13 +17,14 @@
 
 ```
 Core/        系统级：时钟、MPU、中断、外设 MSP、FreeRTOSConfig、HAL 时基(TIM6)
-bsp/         设备框架层：bsp_device.h/.c 是核心（统一 init/open/close/read/
+bsp/         设备框架层：bsp_device.h/.c 是核心（统一 open/close/read/
              write/control + 链接期注册表），bsp_init.h/.c 是自动初始化框架
-             （四级等级排序），bsp_led/key/uart/flash/iwdg/gpio/tim 各一个
-             .c/.h，负责把平台 ops 映射到统一接口并链接期注册
-stm32h7/     平台层：h7_led/key/uart/flash/iwdg，所有引脚、HAL 句柄、
-             DMA 通道、SPI 时序等"和这块板子强相关"的代码都收口在这里，
-             每个文件末尾导出一张 ops 表
+             （四级等级排序），bsp_led/key/uart/flash/iwdg/tim 各一个
+             .c/.h，负责把平台 ops 映射到统一接口、承载功能代码（如串口
+             环形缓冲）并链接期注册
+stm32h7/     平台层：h7_uart/flash/tim/gpio，所有引脚、HAL 句柄、DMA 通道、
+             SPI 时序等"和这块板子强相关"的协议层代码都收口在这里，
+             每个文件末尾导出一张 ops 表，并注册自己的硬件 initcall
 osal/        OS 抽象层：当前为 FreeRTOS 后端（任务/信号量/互斥量/队列全套接口）
 service/     中间件：ring_buf（环形缓冲）、mini_bus（发布订阅消息总线）、xlog（日志）
 app/         业务层：每个任务一个文件（app_led/app_comm/app_monitor），

@@ -40,14 +40,6 @@ const bsp_device_t *bsp_device_find(const char *name)
   return NULL;
 }
 
-int32_t bsp_device_init(const char *name)
-{
-  const bsp_device_t *d = bsp_device_find(name);
-  if (d == NULL)         return -1;   /* 设备不存在 */
-  if (d->init == NULL)   return 0;    /* 无需硬件初始化 */
-  return d->init(d);
-}
-
 int32_t bsp_device_open(const char *name)
 {
   const bsp_device_t *d = bsp_device_find(name);

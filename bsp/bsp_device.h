@@ -20,7 +20,6 @@
 
 typedef struct bsp_device bsp_device_t;
 
-typedef int32_t (*bsp_dev_init_fn)(const bsp_device_t *dev);
 typedef int32_t (*bsp_dev_open_fn)(const bsp_device_t *dev);
 typedef int32_t (*bsp_dev_close_fn)(const bsp_device_t *dev);
 typedef int32_t (*bsp_dev_read_fn)(const bsp_device_t *dev, uint32_t pos, void *buf, uint32_t size);
@@ -30,7 +29,6 @@ typedef int32_t (*bsp_dev_control_fn)(const bsp_device_t *dev, uint32_t cmd, voi
 struct bsp_device {
   const char            *name;       /* 设备名，find 的 key */
   const void            *platform;   /* 平台层私有数据（本工程为 h7_xxx_ops 指针） */
-  bsp_dev_init_fn        init;       /* 硬件初始化（GPIO/UART/TIM 配置，开机自动执行） */
   bsp_dev_open_fn        open;       /* 使能/开始使用（串口开接收、定时器启动、看门狗开启） */
   bsp_dev_close_fn       close;      /* 失能/关闭（open 的反操作），可为 NULL */
   bsp_dev_read_fn        read;       /* 读，pos 语义由设备类定义；可为 NULL */
@@ -54,7 +52,6 @@ const bsp_device_t *bsp_device_find(const char *name);
 
 /* ---- 统一调用入口（上层唯一 API） ---- */
 
-int32_t bsp_device_init(const char *name);
 int32_t bsp_device_open(const char *name);
 int32_t bsp_device_close(const char *name);
 int32_t bsp_device_read(const char *name, uint32_t pos, void *buf, uint32_t size);
