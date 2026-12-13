@@ -1,15 +1,20 @@
-# Keil MDK-ARM 编译输出与临时文件
-MDK-ARM/Objects/
-MDK-ARM/Listings/
-MDK-ARM/DebugConfig/
-MDK-ARM/build.log
-MDK-ARM/*.lst
-MDK-ARM/*.uvguix*
-MDK-ARM/*.uvoptx
+# Keil MDK-ARM 编译输出与临时文件（不锚定路径，任意产品目录下生效）
+# 跟踪的只有：*.uvprojx（工程）、*.sct（分散加载）、启动汇编
+Objects/
+Listings/
+DebugConfig/
+build.log
+*.lst
+*.uvguix*
+*.uvoptx
 *.bak
 *.dep
 *.crf
 *.scvd
+*.d
+*.o
+*.iex
+*.tra
 
 # 编辑器 / 系统
 .vscode/

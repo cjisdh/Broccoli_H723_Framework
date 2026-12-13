@@ -9,8 +9,10 @@
  * 看门狗没有"上电配置"阶段：配置和启动是同一个动作（HAL_IWDG_Init）
  * 且不可逆，所以开机不初始化，"开始使用"（open）的时机由应用决定。
  */
-#include "bsp_iwdg.h"
-#include "h7_board.h"
+#include "bsp_iwdg.h"   /* 含平台 ops 契约（实例绑定） */
+#include "h7_framework_peri_config.h"
+
+#if PRODUCT_PERI_IWDG_EN
 
 static const bsp_iwdg_ops_t *iwdg_ops(const bsp_device_t *dev)
 {
@@ -39,3 +41,5 @@ BSP_DEVICE_REGISTER(s_iwdg_device) = {
   .write    = iwdg_write,
   .control  = NULL,
 };
+
+#endif /* PRODUCT_PERI_IWDG_EN */

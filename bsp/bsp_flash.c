@@ -7,8 +7,10 @@
  *   read(pos, buf, size)  从地址 pos 读取 size 字节
  *   control(READ_ID)      读 JEDEC ID
  */
-#include "bsp_flash.h"
-#include "h7_board.h"
+#include "bsp_flash.h"   /* 含平台 ops 契约（实例绑定） */
+#include "h7_framework_peri_config.h"
+
+#if PRODUCT_PERI_FLASH_EN
 
 static const bsp_flash_ops_t *flash_ops(const bsp_device_t *dev)
 {
@@ -42,3 +44,5 @@ BSP_DEVICE_REGISTER(s_flash_device) = {
   .write    = NULL,
   .control  = flash_control,
 };
+
+#endif /* PRODUCT_PERI_FLASH_EN */

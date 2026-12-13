@@ -11,8 +11,7 @@
  *   read()   从环形缓冲读数据，返回实际字节数
  *   write()  阻塞发送
  */
-#include "bsp_uart.h"
-#include "h7_board.h"
+#include "bsp_uart.h"   /* 含平台 ops 契约（实例绑定），NULL 经 bsp_device.h 提供 */
 #include "ring_buf.h"
 
 /* 接收环形缓冲：平台层回调里写入，read() 读出。CPU 侧缓冲放普通 RAM 即可 */

@@ -2,6 +2,7 @@
 #define __BSP_DEVICE_H
 
 #include <stdint.h>
+#include <stddef.h>   /* NULL：所有 bsp 设备文件经各自 bsp_xxx.h 间接获得 */
 
 /**
  * 板级设备框架（链接期注册 + 统一 ops）

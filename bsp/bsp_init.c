@@ -9,6 +9,7 @@
  */
 #include "bsp_init.h"
 #include "bsp_device.h"
+#include "h7_framework_board_config.h"   /* 产品身份（PRODUCT_NAME/HW/FW） */
 #include "osal.h"
 #include "cm_backtrace.h"
 #include "xlog.h"
@@ -28,8 +29,8 @@ const bsp_initcall_fn _bsp_initcall_last = NULL;
 static int board_init(void)
 {
   osal_init();
-  /* CmBacktrace：HardFault 时自动打印寄存器与调用栈 */
-  cm_backtrace_init("MiniH723_Framework", "hw1.0", "v0.4.0");
+  /* CmBacktrace：HardFault 时自动打印寄存器与调用栈，产品身份来自 product 层 */
+  cm_backtrace_init(PRODUCT_NAME, PRODUCT_HW_VERSION, PRODUCT_FW_VERSION);
   return 0;
 }
 BSP_BOARD_INIT(board_init);

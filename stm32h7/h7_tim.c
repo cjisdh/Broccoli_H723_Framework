@@ -8,6 +8,7 @@
  */
 #include "h7_board.h"
 #include "bsp_init.h"
+#include "h7_framework_peri_config.h"
 
 TIM_HandleTypeDef htim7;
 
@@ -76,6 +77,7 @@ const bsp_tim_ops_t h7_tim_ops = {
 /* ---- 开机自动初始化（level 2 DEVICE） ----
  * init 直接注册进 initcall 表。只配置计数器（不启动），
  * 启动/停止（open/close）由应用决定。 */
+#if PRODUCT_PERI_TIM_EN
 static int h7_tim_init(void)
 {
   __HAL_RCC_TIM7_CLK_ENABLE();
@@ -93,3 +95,4 @@ static int h7_tim_init(void)
   return 0;
 }
 BSP_DEVICE_INIT(h7_tim_init);
+#endif /* PRODUCT_PERI_TIM_EN */

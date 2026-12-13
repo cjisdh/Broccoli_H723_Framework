@@ -16,14 +16,16 @@
 ## 目录结构（分层）
 
 ```
-Core/        系统级：时钟、MPU、中断、外设 MSP、FreeRTOSConfig、HAL 时基(TIM6)
+Core/        系统级：时钟、MPU、中断、FreeRTOSConfig、HAL 时基(TIM6)
+             （无 MSP 文件：外设时钟/引脚/DMA/NVIC 收在 stm32h7/ 各驱动 init）
 bsp/         设备框架层：bsp_device.h/.c 是核心（统一 open/close/read/
              write/control + 链接期注册表），bsp_init.h/.c 是自动初始化框架
              （四级等级排序），bsp_led/key/uart/flash/iwdg/tim 各一个
              .c/.h，负责把平台 ops 映射到统一接口、承载功能代码（如串口
              环形缓冲）并链接期注册
-stm32h7/     平台层：h7_uart/flash/tim/gpio，所有引脚、HAL 句柄、DMA 通道、
-             SPI 时序等"和这块板子强相关"的协议层代码都收口在这里，
+stm32h7/     平台层：h7_uart/flash/tim/gpio，HAL 句柄、DMA 通道、
+             SPI 时序等"和这颗芯片强相关"的协议层代码都收口在这里
+             （引脚分配在产品层 h7_framework_gpio_config.h），
              每个文件末尾导出一张 ops 表，并注册自己的硬件 initcall
 osal/        OS 抽象层：当前为 FreeRTOS 后端（任务/信号量/互斥量/队列全套接口）
 service/     中间件：ring_buf（环形缓冲）、mini_bus（发布订阅消息总线）、xlog（日志）
@@ -31,7 +33,12 @@ app/         业务层：每个任务一个文件（app_led/app_comm/app_monitor
              只允许调用 service/osal/bsp
 Middlewares/ FreeRTOS V10.3.1 内核（GCC ARM_CM7/r0p1 移植层 + heap_4）+ CmBacktrace
 Drivers/     STM32 HAL + CMSIS（来自 STM32Cube_FW_H7_V1.11.2）
-MDK-ARM/     Keil 工程：MiniH723_Framework.uvprojx + 分散加载文件 h723_flash.sct
+h7_framework/ 产品层（当前产品）：h7_framework_board_config.h（产品身份+平台选择）、
+             h7_framework_gpio_config.h（本产品全部 IO 引脚表）、
+             h7_framework_peri_config.h（外设使能开关与参数）、
+             MDK-ARM/ Keil 工程（MiniH723_Framework.uvprojx +
+             分散加载文件 h723_flash.sct）。
+             新增产品：整个目录复制一份，Keil include 路径指向新目录
 ```
 
 ## 设备框架（链接期注册，面试可讲）
@@ -116,7 +123,7 @@ bsp/ 设备文件只改 include，上层零改动。
 
 ## 使用
 
-1. 用 Keil 打开 `MDK-ARM/MiniH723_Framework.uvprojx`
+1. 用 Keil 打开 `h7_framework/MDK-ARM/MiniH723_Framework.uvprojx`
 2. Options → Debug 里把调试器切换为 **J-LINK**（模板默认 ST-LINK）
 3. 编译下载，串口助手接 PA9/PA10（115200）即可看到日志
 4. 需要 Keil 安装 **Keil.STM32H7xx_DFP** 器件包
@@ -152,5 +159,5 @@ bsp/ 设备文件只改 include，上层零改动。
 - **测试**：串口发送字符 `f`，触发故意写入非法地址 0x60000000，串口会打印：
   异常原因（precise data access violation 等）、全部寄存器、压栈信息、函数调用栈地址。
 - **调用栈还原成函数名**：用 addr2line 对照 axf 符号：
-  `arm-none-eabi-addr2line -e MDK-ARM/Objects/MiniH723_Framework.axf -a -f <打印出的地址>`；
+  `arm-none-eabi-addr2line -e h7_framework/MDK-ARM/Objects/MiniH723_Framework.axf -a -f <打印出的地址>`；
   或者在 Keil 里用 fromelf/disassembly 窗口按地址查。

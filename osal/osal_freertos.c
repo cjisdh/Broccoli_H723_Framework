@@ -51,6 +51,11 @@ void osal_critical_exit(void)
   taskEXIT_CRITICAL();
 }
 
+int32_t osal_in_isr(void)
+{
+  return (int32_t)xPortIsInsideInterrupt();
+}
+
 /* ---- 任务 ---- */
 
 osal_task_t osal_task_create(const char *name, osal_task_fn entry, void *arg,

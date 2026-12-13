@@ -30,6 +30,8 @@ int main(void)
 
   HAL_Init();
 
+  __HAL_RCC_SYSCFG_CLK_ENABLE();   /* 原 HAL_MspInit 的内容，EXTI 等需要 */
+
   /* 550MHz */
   SystemClock_Config();
 

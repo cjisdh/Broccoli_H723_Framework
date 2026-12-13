@@ -14,6 +14,9 @@
  */
 #include "h7_board.h"
 #include "bsp_init.h"
+#include "h7_framework_peri_config.h"                /* PRODUCT_UART_BAUD */
+#include "h7_framework_gpio_config.h"    /* UART1_TX/RX 引脚 */
+#include "osal.h"
 #include <stdio.h>
 
 UART_HandleTypeDef huart1;
@@ -24,6 +27,11 @@ static uint8_t uart_rx_dma_buf[UART_RX_DMA_SIZE] __attribute__((section(".dma_bu
 
 /* RX 事件回调：DMA 空闲中断收到数据时上抛（由 bsp_uart 注册） */
 static uart_rx_cb_t s_rx_cb = NULL;
+
+/* TX 互斥：日志（xlog）、回显（app_comm）、printf（fputc）共用一条
+ * 阻塞式 HAL TX，任务并发打印时必须互斥，否则输出交错/截断。
+ * 中断/异常上下文（如 CmBacktrace 在 HardFault 里打印）跳过加锁，尽力发送。 */
+static osal_mutex_t s_tx_mutex = NULL;
 
 static void h7_uart_set_rx_callback(uart_rx_cb_t cb)
 {
@@ -69,9 +77,20 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
   }
 }
 
+/* 所有 TX 的唯一出口（bsp uart_write 和 fputc 都汇聚到这里），在此加锁 */
 static void h7_uart_write(const uint8_t *buf, uint32_t len)
 {
+  int32_t in_isr = osal_in_isr();
+
+  if (!in_isr && s_tx_mutex != NULL)
+  {
+    osal_mutex_lock(s_tx_mutex, OSAL_WAIT_FOREVER);
+  }
   HAL_UART_Transmit(&huart1, (uint8_t *)buf, len, 1000);
+  if (!in_isr && s_tx_mutex != NULL)
+  {
+    osal_mutex_unlock(s_tx_mutex);
+  }
 }
 
 const bsp_uart_ops_t h7_uart_ops = {
@@ -97,8 +116,49 @@ int fputc(int ch, FILE *f)
  * 环形缓冲等功能代码在 bsp_uart.c，使能接收（open）由应用决定。 */
 static int h7_uart_init(void)
 {
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  /* ---- 底层资源：时钟 / 复用引脚 / DMA / NVIC ---- */
+  __HAL_RCC_USART1_CLK_ENABLE();
+  h7_gpio_clk_enable(UART1_TX_PORT);
+  h7_gpio_clk_enable(UART1_RX_PORT);
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
+  GPIO_InitStruct.Pull      = GPIO_PULLUP;
+  GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_LOW;
+  GPIO_InitStruct.Alternate = UART1_AF;
+
+  GPIO_InitStruct.Pin = UART1_TX_PIN;
+  HAL_GPIO_Init(UART1_TX_PORT, &GPIO_InitStruct);
+  GPIO_InitStruct.Pin = UART1_RX_PIN;
+  HAL_GPIO_Init(UART1_RX_PORT, &GPIO_InitStruct);
+
+  /* RX DMA（DMA1 访问不了 DTCM，缓冲必须在 AXI SRAM 的 .dma_buffer 段） */
+  hdma_usart1_rx.Instance                 = DMA1_Stream0;
+  hdma_usart1_rx.Init.Request             = DMA_REQUEST_USART1_RX;
+  hdma_usart1_rx.Init.Direction           = DMA_PERIPH_TO_MEMORY;
+  hdma_usart1_rx.Init.PeriphInc           = DMA_PINC_DISABLE;
+  hdma_usart1_rx.Init.MemInc              = DMA_MINC_ENABLE;
+  hdma_usart1_rx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
+  hdma_usart1_rx.Init.MemDataAlignment    = DMA_MDATAALIGN_BYTE;
+  hdma_usart1_rx.Init.Mode                = DMA_NORMAL;
+  hdma_usart1_rx.Init.Priority            = DMA_PRIORITY_HIGH;
+  hdma_usart1_rx.Init.FIFOMode            = DMA_FIFOMODE_DISABLE;
+  if (HAL_DMA_Init(&hdma_usart1_rx) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  __HAL_LINKDMA((&huart1), hdmarx, hdma_usart1_rx);
+
+  HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
+  HAL_NVIC_SetPriority(USART1_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(USART1_IRQn);
+
+  /* ---- 协议参数 ---- */
   huart1.Instance                    = USART1;
-  huart1.Init.BaudRate               = 115200;
+  huart1.Init.BaudRate               = PRODUCT_UART_BAUD;
   huart1.Init.WordLength             = UART_WORDLENGTH_8B;
   huart1.Init.StopBits               = UART_STOPBITS_1;
   huart1.Init.Parity                 = UART_PARITY_NONE;
@@ -112,6 +172,8 @@ static int h7_uart_init(void)
   {
     Error_Handler();
   }
+
+  s_tx_mutex = osal_mutex_create();   /* TX 互斥锁，见 h7_uart_write */
   return 0;
 }
 BSP_DEVICE_INIT(h7_uart_init);

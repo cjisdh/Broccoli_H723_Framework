@@ -8,10 +8,10 @@
  *   read()    返回已流逝的周期数（运行状态查询，buf/pos 忽略）
  *   control() 设备特有配置：SET_HZ / SET_CALLBACK
  */
-#include "bsp_tim.h"
-#include "h7_board.h"
+#include "bsp_tim.h"   /* 含平台 ops 契约（实例绑定） */
+#include "h7_framework_peri_config.h"
 
-#define BSP_TIM_DEFAULT_HZ   1000   /* open 时的默认频率 */
+#if PRODUCT_PERI_TIM_EN
 
 static const bsp_tim_ops_t *tim_ops(const bsp_device_t *dev)
 {
@@ -20,7 +20,7 @@ static const bsp_tim_ops_t *tim_ops(const bsp_device_t *dev)
 
 static int32_t tim_open(const bsp_device_t *dev)
 {
-  tim_ops(dev)->start(BSP_TIM_DEFAULT_HZ);
+  tim_ops(dev)->start(PRODUCT_TIM_DEFAULT_HZ);   /* 默认频率在 h7_framework_peri_config.h 配置 */
   return 0;
 }
 
@@ -64,3 +64,5 @@ BSP_DEVICE_REGISTER(s_tim_device) = {
   .write    = NULL,
   .control  = tim_control,
 };
+
+#endif /* PRODUCT_PERI_TIM_EN */

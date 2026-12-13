@@ -2,8 +2,8 @@
  * @file bsp_led.c
  * @brief LED 设备：open/close 是点亮/熄灭（使能语义）
  *
- * LED 是 GPIO 类板级外设，平台层不需要单独驱动：引脚定义在本文件，
- * 功能直接基于平台层通用 GPIO ops（h7_gpio_ops）实现。
+ * LED 是 GPIO 类板级外设，平台层不需要单独驱动：功能基于平台层
+ * 通用 GPIO ops 实现，引脚分配在 h7_framework/h7_framework_gpio_config.h。
  *
  * 槽位语义：
  *   open()          点亮（使能）
@@ -12,12 +12,11 @@
  *   control(TOGGLE) 翻转（设备特有功能）
  */
 #include "bsp_led.h"
-#include "h7_board.h"   /* h7_gpio_ops + GPIO 宏：换板子时改下面的引脚定义即可 */
+#include "bsp_gpio.h"      /* GPIO ops 契约（平台实例绑定） */
+#include "h7_framework_gpio_config.h"  /* 产品 GPIO 逻辑分配（含 PRODUCT_PERI_LED_EN） */
 #include "bsp_init.h"
 
-/* 板载 LED（WeAct MiniH723: PE3，高电平点亮） */
-#define LED_GPIO_PORT   GPIOE
-#define LED_GPIO_PIN    GPIO_PIN_3
+#if PRODUCT_PERI_LED_EN
 
 static const bsp_gpio_ops_t *led_gpio(const bsp_device_t *dev)
 {
@@ -75,11 +74,14 @@ BSP_DEVICE_REGISTER(s_led_device) = {
 
 /* ---- 开机自动初始化（level 2 DEVICE） ----
  * LED 的初始化就是"配 GPIO"，一行一行写清楚：
- * 只配置，点亮（open）的时机由应用决定。 */
+ * 只配置，点亮（open）的时机由应用决定。
+ * 平台实例统一从设备结构体的 platform 槽取，不硬引用全局符号。 */
 static int led_auto_init(void)
 {
-  h7_gpio_ops.init_output(LED_GPIO_PORT, LED_GPIO_PIN);   /* 时钟使能 + 推挽输出 */
-  h7_gpio_ops.write(LED_GPIO_PORT, LED_GPIO_PIN, 0);      /* 默认熄灭 */
+  led_gpio(&s_led_device)->init_output(LED_GPIO_PORT, LED_GPIO_PIN);   /* 时钟使能 + 推挽输出 */
+  led_gpio(&s_led_device)->write(LED_GPIO_PORT, LED_GPIO_PIN, 0);      /* 默认熄灭 */
   return 0;
 }
 BSP_DEVICE_INIT(led_auto_init);
+
+#endif /* PRODUCT_PERI_LED_EN */

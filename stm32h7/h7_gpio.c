@@ -4,8 +4,9 @@
  */
 #include "h7_board.h"
 
-/* 按端口字母使能对应 AHB4 时钟（H723: GPIO 挂在 AHB4） */
-static void gpio_clk_enable(GPIO_TypeDef *port)
+/* 按端口字母使能对应 AHB4 时钟（H723: GPIO 挂在 AHB4）。
+ * 非 static：各平台驱动 init（h7_uart/h7_flash）配置复用引脚时也要用。 */
+void h7_gpio_clk_enable(void *port)
 {
   if      (port == GPIOA) __HAL_RCC_GPIOA_CLK_ENABLE();
   else if (port == GPIOB) __HAL_RCC_GPIOB_CLK_ENABLE();
@@ -18,7 +19,7 @@ static void h7_gpio_init_output(void *port, uint16_t pin)
 {
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
-  gpio_clk_enable((GPIO_TypeDef *)port);
+  h7_gpio_clk_enable(port);
 
   GPIO_InitStruct.Pin   = pin;
   GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
@@ -31,7 +32,7 @@ static void h7_gpio_init_input(void *port, uint16_t pin)
 {
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
-  gpio_clk_enable((GPIO_TypeDef *)port);
+  h7_gpio_clk_enable(port);
 
   GPIO_InitStruct.Pin  = pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;

@@ -28,6 +28,7 @@ uint32_t osal_tick_get(void);                 /* 系统节拍，单位 ms（调�
 void     osal_delay_ms(uint32_t ms);          /* 任务级延时（调度器未启动时退化为阻塞等待） */
 void     osal_critical_enter(void);
 void     osal_critical_exit(void);
+int32_t  osal_in_isr(void);                     /* 是否处于中断/异常上下文（含 HardFault） */
 
 /* ---- 任务 ---- */
 osal_task_t osal_task_create(const char *name, osal_task_fn entry, void *arg,

@@ -8,11 +8,13 @@
  */
 #include "h7_board.h"
 #include "bsp_init.h"
+#include "h7_framework_peri_config.h"
+#include "h7_framework_gpio_config.h"   /* 片选引脚只认产品层逻辑名 */
 
 SPI_HandleTypeDef hspi1;
 
-#define FLASH_CS_LOW()    HAL_GPIO_WritePin(GPIOD, GPIO_PIN_6, GPIO_PIN_RESET)
-#define FLASH_CS_HIGH()   HAL_GPIO_WritePin(GPIOD, GPIO_PIN_6, GPIO_PIN_SET)
+#define FLASH_CS_LOW()    HAL_GPIO_WritePin(FLASH_CS_PORT, FLASH_CS_PIN, GPIO_PIN_RESET)
+#define FLASH_CS_HIGH()   HAL_GPIO_WritePin(FLASH_CS_PORT, FLASH_CS_PIN, GPIO_PIN_SET)
 
 #define CMD_READ_JEDEC_ID   0x9F
 #define CMD_READ_DATA       0x03
@@ -62,18 +64,36 @@ const bsp_flash_ops_t h7_flash_ops = {
 /* ---- 开机自动初始化（level 2 DEVICE） ----
  * init 直接注册进 initcall 表。配置 SPI + CS 引脚，
  * Flash 常驻可用，无需 open。 */
+#if PRODUCT_PERI_FLASH_EN
 static int h7_flash_init(void)
 {
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
-  __HAL_RCC_GPIOD_CLK_ENABLE();
+  __HAL_RCC_SPI1_CLK_ENABLE();
+  h7_gpio_clk_enable(SPI1_SCK_PORT);
+  h7_gpio_clk_enable(SPI1_MISO_PORT);
+  h7_gpio_clk_enable(SPI1_MOSI_PORT);
+  h7_gpio_clk_enable(FLASH_CS_PORT);
 
-  /* 片选 PD6，软件控制，默认拉高 */
-  GPIO_InitStruct.Pin   = GPIO_PIN_6;
+  /* SCK/MISO/MOSI 复用引脚（AF5），每个引脚单独配置，端口可不同 */
+  GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
+  GPIO_InitStruct.Pull      = GPIO_NOPULL;
+  GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
+  GPIO_InitStruct.Alternate = SPI1_AF;
+
+  GPIO_InitStruct.Pin = SPI1_SCK_PIN;
+  HAL_GPIO_Init(SPI1_SCK_PORT, &GPIO_InitStruct);
+  GPIO_InitStruct.Pin = SPI1_MISO_PIN;
+  HAL_GPIO_Init(SPI1_MISO_PORT, &GPIO_InitStruct);
+  GPIO_InitStruct.Pin = SPI1_MOSI_PIN;
+  HAL_GPIO_Init(SPI1_MOSI_PORT, &GPIO_InitStruct);
+
+  /* 片选，软件控制，默认拉高 */
+  GPIO_InitStruct.Pin   = FLASH_CS_PIN;
   GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull  = GPIO_PULLUP;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-  HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+  HAL_GPIO_Init(FLASH_CS_PORT, &GPIO_InitStruct);
   FLASH_CS_HIGH();
 
   /* SPI1: 模式0, 8bit, MSB。内核时钟 275MHz / 8 = 34.3MHz */
@@ -100,3 +120,4 @@ static int h7_flash_init(void)
   return 0;
 }
 BSP_DEVICE_INIT(h7_flash_init);
+#endif /* PRODUCT_PERI_FLASH_EN */
