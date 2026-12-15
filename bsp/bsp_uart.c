@@ -12,13 +12,13 @@
  *   write()  阻塞发送
  */
 #include "bsp_uart.h"   /* 含平台 ops 契约（实例绑定），NULL 经 bsp_device.h 提供 */
+#include "h7_framework_peri_config.h"   /* PRODUCT_UART_RX_RB_SIZE */
 #include "ring_buf.h"
 
 /* 接收环形缓冲：平台层回调里写入，read() 读出。CPU 侧缓冲放普通 RAM 即可 */
-#define UART_RX_RB_SIZE   1024
-static uint8_t    s_uart_rx_rb_mem[UART_RX_RB_SIZE];
+static uint8_t    s_uart_rx_rb_mem[PRODUCT_UART_RX_RB_SIZE];
 /* 直接静态初始化，无需 init 函数：head/tail 归零即空 */
-static ring_buf_t s_uart_rx_rb = { s_uart_rx_rb_mem, UART_RX_RB_SIZE, 0, 0 };
+static ring_buf_t s_uart_rx_rb = { s_uart_rx_rb_mem, PRODUCT_UART_RX_RB_SIZE, 0, 0 };
 
 static const bsp_uart_ops_t *uart_ops(const bsp_device_t *dev)
 {

@@ -15,15 +15,14 @@
 #include "h7_board.h"
 #include "bsp_init.h"
 #include "h7_framework_peri_config.h"                /* PRODUCT_UART_BAUD */
-#include "h7_framework_gpio_config.h"    /* UART1_TX/RX 引脚 */
+#include "h7_framework_gpio_config.h"    /* UART1 引脚表（BOARD_UART1_PINS） */
 #include "osal.h"
 #include <stdio.h>
 
 UART_HandleTypeDef huart1;
 DMA_HandleTypeDef  hdma_usart1_rx;
 
-#define UART_RX_DMA_SIZE   512
-static uint8_t uart_rx_dma_buf[UART_RX_DMA_SIZE] __attribute__((section(".dma_buffer"), aligned(32)));
+static uint8_t uart_rx_dma_buf[PRODUCT_UART_RX_DMA_SIZE] __attribute__((section(".dma_buffer"), aligned(32)));
 
 /* RX 事件回调：DMA 空闲中断收到数据时上抛（由 bsp_uart 注册） */
 static uart_rx_cb_t s_rx_cb = NULL;
@@ -40,7 +39,7 @@ static void h7_uart_set_rx_callback(uart_rx_cb_t cb)
 
 static void uart_rx_start(void)
 {
-  HAL_UARTEx_ReceiveToIdle_DMA(&huart1, uart_rx_dma_buf, UART_RX_DMA_SIZE);
+  HAL_UARTEx_ReceiveToIdle_DMA(&huart1, uart_rx_dma_buf, PRODUCT_UART_RX_DMA_SIZE);
   /* 只保留空闲中断和传输完成中断，关掉半传输中断减少打扰 */
   __HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);
 }
@@ -116,23 +115,12 @@ int fputc(int ch, FILE *f)
  * 环形缓冲等功能代码在 bsp_uart.c，使能接收（open）由应用决定。 */
 static int h7_uart_init(void)
 {
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
-
   /* ---- 底层资源：时钟 / 复用引脚 / DMA / NVIC ---- */
   __HAL_RCC_USART1_CLK_ENABLE();
-  h7_gpio_clk_enable(UART1_TX_PORT);
-  h7_gpio_clk_enable(UART1_RX_PORT);
   __HAL_RCC_DMA1_CLK_ENABLE();
 
-  GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
-  GPIO_InitStruct.Pull      = GPIO_PULLUP;
-  GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_LOW;
-  GPIO_InitStruct.Alternate = UART1_AF;
-
-  GPIO_InitStruct.Pin = UART1_TX_PIN;
-  HAL_GPIO_Init(UART1_TX_PORT, &GPIO_InitStruct);
-  GPIO_InitStruct.Pin = UART1_RX_PIN;
-  HAL_GPIO_Init(UART1_RX_PORT, &GPIO_InitStruct);
+  /* 复用引脚属性（模式/上下拉/速度/AF）全部来自产品层表，驱动只循环初始化 */
+  h7_gpio_init_table(BOARD_UART1_PINS, BOARD_UART1_PIN_COUNT);
 
   /* RX DMA（DMA1 访问不了 DTCM，缓冲必须在 AXI SRAM 的 .dma_buffer 段） */
   hdma_usart1_rx.Instance                 = DMA1_Stream0;
@@ -151,10 +139,10 @@ static int h7_uart_init(void)
   }
   __HAL_LINKDMA((&huart1), hdmarx, hdma_usart1_rx);
 
-  HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 5, 0);
-  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
-  HAL_NVIC_SetPriority(USART1_IRQn, 5, 0);
-  HAL_NVIC_EnableIRQ(USART1_IRQn);
+  HAL_NVIC_SetPriority(PRODUCT_IRQN_UART1_DMA, PRODUCT_IRQ_PRIO_UART1_DMA, PRODUCT_IRQ_SUB_UART1_DMA);
+  HAL_NVIC_EnableIRQ(PRODUCT_IRQN_UART1_DMA);
+  HAL_NVIC_SetPriority(PRODUCT_IRQN_UART1, PRODUCT_IRQ_PRIO_UART1, PRODUCT_IRQ_SUB_UART1);
+  HAL_NVIC_EnableIRQ(PRODUCT_IRQN_UART1);
 
   /* ---- 协议参数 ---- */
   huart1.Instance                    = USART1;

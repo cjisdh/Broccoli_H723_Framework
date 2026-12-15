@@ -19,12 +19,16 @@ static volatile uint32_t *s_hb[MONITOR_MAX_TASKS];
 static uint32_t           s_hb_last[MONITOR_MAX_TASKS];
 static uint32_t           s_hb_count = 0;
 
-void app_monitor_register(volatile uint32_t *heartbeat)
+int32_t app_monitor_register(volatile uint32_t *heartbeat)
 {
-  if (s_hb_count < MONITOR_MAX_TASKS)
+  if (s_hb_count >= MONITOR_MAX_TASKS)
   {
-    s_hb[s_hb_count++] = heartbeat;
+    /* 槽位满：该任务将不被监控，必须显式记录，否则静默脱离看门狗保护 */
+    BSP_RECORD_ERROR("monitor: task slots full (%d), register failed", MONITOR_MAX_TASKS);
+    return -1;
   }
+  s_hb[s_hb_count++] = heartbeat;
+  return 0;
 }
 
 static void monitor_task(void *arg)

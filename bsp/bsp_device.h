@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stddef.h>   /* NULL：所有 bsp 设备文件经各自 bsp_xxx.h 间接获得 */
+#include <stdio.h>    /* printf：框架记录宏 BSP_RECORD_xxx 使用 */
 
 /**
  * 板级设备框架（链接期注册 + 统一 ops）
@@ -58,5 +59,19 @@ int32_t bsp_device_close(const char *name);
 int32_t bsp_device_read(const char *name, uint32_t pos, void *buf, uint32_t size);
 int32_t bsp_device_write(const char *name, uint32_t pos, const void *buf, uint32_t size);
 int32_t bsp_device_control(const char *name, uint32_t cmd, void *arg);
+
+/* ---- 框架运行记录（分级） ----
+ *
+ * 输出统一带级别头：[ERROR] / [WARN] / [INFO] / [DEBUG]，用于框架层
+ * （bsp/启动流程/app 框架钩子）记录关键事件，始终输出、不受 XLOG_LEVEL 裁剪。
+ * 业务日志请用 xlog 的 XLOGE/W/I/D（带时间戳和标签、可裁剪）。
+ *
+ * 输出走 printf -> 调试串口：uart 硬件初始化（level 2 DEVICE）之前的
+ * 记录会丢失，level 1/2 的初始化只做计数，结束后统一打印（见 bsp_init.c）。
+ */
+#define BSP_RECORD_ERROR(fmt, ...)  printf("[ERROR] " fmt "\r\n", ##__VA_ARGS__)
+#define BSP_RECORD_WARN(fmt, ...)   printf("[WARN]  " fmt "\r\n", ##__VA_ARGS__)
+#define BSP_RECORD_INFO(fmt, ...)   printf("[INFO]  " fmt "\r\n", ##__VA_ARGS__)
+#define BSP_RECORD_DEBUG(fmt, ...)  printf("[DEBUG] " fmt "\r\n", ##__VA_ARGS__)
 
 #endif /* __BSP_DEVICE_H */

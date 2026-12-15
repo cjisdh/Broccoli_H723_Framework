@@ -3,7 +3,8 @@
  * @brief 按键设备：扫描事件通过 read() 返回
  *
  * 按键是 GPIO 类板级外设，平台层不需要单独驱动：功能（含软件消抖
- * 状态机）基于平台层通用 GPIO ops 实现，引脚分配在 h7_framework/h7_framework_gpio_config.h。
+ * 状态机）基于平台层通用 GPIO ops 实现，引脚属性在
+ * h7_framework/h7_framework_gpio_config.h 的引脚表。
  *
  * 槽位语义：
  *   open/close  NULL（按键无需使能，随时可读）
@@ -11,13 +12,12 @@
  */
 #include "bsp_key.h"
 #include "bsp_gpio.h"      /* GPIO ops 契约（平台实例绑定） */
-#include "h7_framework_gpio_config.h"  /* 产品 GPIO 逻辑分配（含 PRODUCT_PERI_KEY_EN） */
+#include "h7_framework_gpio_config.h"  /* 产品 GPIO 表（含 PRODUCT_PERI_KEY_EN） */
 #include "bsp_init.h"
 #include "osal.h"          /* osal_tick_get：bsp 层不直接依赖 HAL_GetTick */
 
 #if PRODUCT_PERI_KEY_EN
 
-#define KEY_DEBOUNCE_MS   20
 #define KEY_LONG_IDLE     0
 #define KEY_WAIT_RELEASE  1
 
@@ -37,18 +37,19 @@ static int32_t key_read(const bsp_device_t *dev, uint32_t pos, void *buf, uint32
   static uint32_t press_tick = 0;
   (void)pos; (void)buf; (void)size;
 
-  uint8_t level = key_gpio(dev)->read(KEY_GPIO_PORT, KEY_GPIO_PIN);
+  uint8_t level = key_gpio(dev)->read(BOARD_KEY_PIN);
+  uint8_t pressed = (level == BOARD_KEY_PIN->active_level);   /* 极性在引脚表配置 */
 
   if (state == KEY_LONG_IDLE)
   {
-    if (level == 0)   /* 按下 */
+    if (pressed)   /* 按下 */
     {
       if (!pressing)
       {
         pressing = 1;
         press_tick = osal_tick_get();
       }
-      else if ((osal_tick_get() - press_tick) >= KEY_DEBOUNCE_MS)
+      else if ((osal_tick_get() - press_tick) >= PRODUCT_KEY_DEBOUNCE_MS)
       {
         pressing = 0;
         state = KEY_WAIT_RELEASE;
@@ -62,7 +63,7 @@ static int32_t key_read(const bsp_device_t *dev, uint32_t pos, void *buf, uint32
   }
   else /* KEY_WAIT_RELEASE */
   {
-    if (level == 1)   /* 松开 */
+    if (!pressed)   /* 松开 */
     {
       state = KEY_LONG_IDLE;
     }
@@ -85,7 +86,7 @@ BSP_DEVICE_REGISTER(s_key_device) = {
  * 平台实例统一从设备结构体的 platform 槽取，不硬引用全局符号。 */
 static int key_auto_init(void)
 {
-  key_gpio(&s_key_device)->init_input(KEY_GPIO_PORT, KEY_GPIO_PIN);   /* 时钟使能 + 上拉输入 */
+  key_gpio(&s_key_device)->init(BOARD_KEY_PIN);   /* 时钟使能 + 上拉输入 */
   return 0;
 }
 BSP_DEVICE_INIT(key_auto_init);

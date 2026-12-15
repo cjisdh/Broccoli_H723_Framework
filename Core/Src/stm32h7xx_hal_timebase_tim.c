@@ -9,6 +9,7 @@
  *                PSC=274 -> 1MHz 计数, ARR=999 -> 1ms 周期
  */
 #include "main.h"
+#include "h7_framework_peri_config.h"   /* 中断优先级表（全工程唯一来源） */
 
 TIM_HandleTypeDef htim6;
 
@@ -27,8 +28,9 @@ HAL_StatusTypeDef HAL_InitTick(uint32_t TickPriority)
     return HAL_ERROR;
   }
 
-  HAL_NVIC_SetPriority(TIM6_DAC_IRQn, TickPriority, 0);
-  HAL_NVIC_EnableIRQ(TIM6_DAC_IRQn);
+  (void)TickPriority;
+  HAL_NVIC_SetPriority(PRODUCT_IRQN_HAL_TICK, PRODUCT_IRQ_PRIO_HAL_TICK, PRODUCT_IRQ_SUB_HAL_TICK);
+  HAL_NVIC_EnableIRQ(PRODUCT_IRQN_HAL_TICK);
 
   if (HAL_TIM_Base_Start_IT(&htim6) != HAL_OK)
   {

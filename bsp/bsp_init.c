@@ -38,6 +38,7 @@ BSP_BOARD_INIT(board_init);
 void bsp_init(void)
 {
   const bsp_initcall_fn *fn;
+  uint32_t total = 0, failed = 0;
 
   /* 遍历"函数指针数组"：Flash 里连续排布的 4 字节函数地址，
    * (*fn)() 即通过函数指针调用。哨兵内容是 NULL，跳过。 */
@@ -45,8 +46,24 @@ void bsp_init(void)
   {
     if (*fn != NULL)
     {
-      (void)(*fn)();
+      total++;
+      if ((*fn)() != 0)
+      {
+        failed++;
+      }
     }
+  }
+
+  /* 初始化结果统一在此打印（level 1/2 期间调试串口可能还没就绪，
+   * 打印放最后保证 uart 已初始化；uart 自身失败时本行丢失，属极端情况） */
+  if (failed != 0)
+  {
+    BSP_RECORD_ERROR("bsp init: %lu of %lu initcall(s) FAILED",
+                     (unsigned long)failed, (unsigned long)total);
+  }
+  else
+  {
+    BSP_RECORD_INFO("bsp init done: %lu initcalls ok", (unsigned long)total);
   }
 }
 

@@ -156,7 +156,7 @@
   * @brief This is the HAL system configuration section
   */
 #define  VDD_VALUE                    3300UL /*!< Value of VDD in mv */
-#define  TICK_INT_PRIORITY            ((uint32_t)0x0F) /*!< tick interrupt priority */
+#define  TICK_INT_PRIORITY            ((uint32_t)0x0F) /*!< HAL tick 默认优先级；本工程实际优先级见 h7_framework_peri_config.h */
 #define  USE_RTOS                     0
 /* #define  USE_SD_TRANSCEIVER        0U   */          /*!< use uSD Transceiver */
 #define  USE_SPI_CRC                  1U               /*!< use CRC in SPI */

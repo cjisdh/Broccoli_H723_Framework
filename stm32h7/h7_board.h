@@ -29,6 +29,9 @@
 /* ---- 平台内部工具：各驱动 init 共用 ---- */
 void h7_gpio_clk_enable(void *port);   /* 按端口使能 GPIO 时钟（AHB4） */
 
+/* 表驱动批量初始化：按产品层引脚表逐项配置（时钟使能 + 属性 + 默认电平） */
+void h7_gpio_init_table(const bsp_gpio_cfg_t *table, uint32_t count);
+
 /* ---- HAL 句柄：平台驱动（h7_uart/h7_flash）和中断（stm32h7xx_it.c）直接访问 ---- */
 
 extern UART_HandleTypeDef huart1;

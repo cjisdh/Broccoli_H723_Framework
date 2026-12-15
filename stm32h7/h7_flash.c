@@ -13,8 +13,9 @@
 
 SPI_HandleTypeDef hspi1;
 
-#define FLASH_CS_LOW()    HAL_GPIO_WritePin(FLASH_CS_PORT, FLASH_CS_PIN, GPIO_PIN_RESET)
-#define FLASH_CS_HIGH()   HAL_GPIO_WritePin(FLASH_CS_PORT, FLASH_CS_PIN, GPIO_PIN_SET)
+/* 片选操作统一走产品层引脚表项；选中/释放按表项有效电平（低有效）写入 */
+#define FLASH_CS_LOW()    h7_gpio_ops.write(BOARD_FLASH_CS_PIN, BOARD_FLASH_CS_PIN->active_level)
+#define FLASH_CS_HIGH()   h7_gpio_ops.write(BOARD_FLASH_CS_PIN, !BOARD_FLASH_CS_PIN->active_level)
 
 #define CMD_READ_JEDEC_ID   0x9F
 #define CMD_READ_DATA       0x03
@@ -67,33 +68,13 @@ const bsp_flash_ops_t h7_flash_ops = {
 #if PRODUCT_PERI_FLASH_EN
 static int h7_flash_init(void)
 {
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
-
   __HAL_RCC_SPI1_CLK_ENABLE();
-  h7_gpio_clk_enable(SPI1_SCK_PORT);
-  h7_gpio_clk_enable(SPI1_MISO_PORT);
-  h7_gpio_clk_enable(SPI1_MOSI_PORT);
-  h7_gpio_clk_enable(FLASH_CS_PORT);
 
-  /* SCK/MISO/MOSI 复用引脚（AF5），每个引脚单独配置，端口可不同 */
-  GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
-  GPIO_InitStruct.Pull      = GPIO_NOPULL;
-  GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
-  GPIO_InitStruct.Alternate = SPI1_AF;
+  /* SCK/MISO/MOSI 复用引脚（模式/上下拉/速度/AF）来自产品层表 */
+  h7_gpio_init_table(BOARD_SPI1_PINS, BOARD_SPI1_PIN_COUNT);
 
-  GPIO_InitStruct.Pin = SPI1_SCK_PIN;
-  HAL_GPIO_Init(SPI1_SCK_PORT, &GPIO_InitStruct);
-  GPIO_InitStruct.Pin = SPI1_MISO_PIN;
-  HAL_GPIO_Init(SPI1_MISO_PORT, &GPIO_InitStruct);
-  GPIO_InitStruct.Pin = SPI1_MOSI_PIN;
-  HAL_GPIO_Init(SPI1_MOSI_PORT, &GPIO_InitStruct);
-
-  /* 片选，软件控制，默认拉高 */
-  GPIO_InitStruct.Pin   = FLASH_CS_PIN;
-  GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull  = GPIO_PULLUP;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-  HAL_GPIO_Init(FLASH_CS_PORT, &GPIO_InitStruct);
+  /* 片选：产品层表项为推挽输出、默认高；init 里已自动写入默认电平 */
+  h7_gpio_ops.init(BOARD_FLASH_CS_PIN);
   FLASH_CS_HIGH();
 
   /* SPI1: 模式0, 8bit, MSB。内核时钟 275MHz / 8 = 34.3MHz */

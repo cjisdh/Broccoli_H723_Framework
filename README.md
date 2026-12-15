@@ -25,7 +25,7 @@ bsp/         设备框架层：bsp_device.h/.c 是核心（统一 open/close/rea
              环形缓冲）并链接期注册
 stm32h7/     平台层：h7_uart/flash/tim/gpio，HAL 句柄、DMA 通道、
              SPI 时序等"和这颗芯片强相关"的协议层代码都收口在这里
-             （引脚分配在产品层 h7_framework_gpio_config.h），
+             （引脚分配在产品层 h7_framework_gpio_config.h 的引脚表，驱动按表循环初始化），
              每个文件末尾导出一张 ops 表，并注册自己的硬件 initcall
 osal/        OS 抽象层：当前为 FreeRTOS 后端（任务/信号量/互斥量/队列全套接口）
 service/     中间件：ring_buf（环形缓冲）、mini_bus（发布订阅消息总线）、xlog（日志）
@@ -33,8 +33,9 @@ app/         业务层：每个任务一个文件（app_led/app_comm/app_monitor
              只允许调用 service/osal/bsp
 Middlewares/ FreeRTOS V10.3.1 内核（GCC ARM_CM7/r0p1 移植层 + heap_4）+ CmBacktrace
 Drivers/     STM32 HAL + CMSIS（来自 STM32Cube_FW_H7_V1.11.2）
-h7_framework/ 产品层（当前产品）：h7_framework_board_config.h（产品身份+平台选择）、
-             h7_framework_gpio_config.h（本产品全部 IO 引脚表）、
+h7_framework/ 产品层（当前产品，纯头文件）：h7_framework_board_config.h（产品身份+平台选择）、
+             h7_framework_gpio_config.h（本产品全部 IO 引脚表：X 宏定义，
+             表实例由平台层 h7_gpio.c 展开生成，驱动按表循环初始化）、
              h7_framework_peri_config.h（外设使能开关与参数）、
              MDK-ARM/ Keil 工程（MiniH723_Framework.uvprojx +
              分散加载文件 h723_flash.sct）。
@@ -63,7 +64,7 @@ h7_framework/ 产品层（当前产品）：h7_framework_board_config.h（产品
 | flash | SPI+CS 初始化 | — | — | 按地址读 | — | READ_ID |
 | iwdg | — | 启动（不可逆） | — | — | 喂狗 | — |
 | tim | TIM 配置 | 启动（默认1kHz） | 停止 | 周期计数 | — | SET_HZ / SET_CALLBACK |
-| gpio | — | — | — | 读电平 | 写电平 | INIT_OUTPUT / TOGGLE |
+| gpio | 表驱动按属性配置 | — | — | 读电平 | 写电平 | TOGGLE |
 
 - **链接期注册**：设备结构体用 `BSP_DEVICE_REGISTER` 放进 `.bsp_device_b` 段，
   头尾哨兵在 `.bsp_device_a/.z` 段。armlink 对匹配到的段按名字**字典序**排布
@@ -107,9 +108,21 @@ bsp/ 设备文件只改 include，上层零改动。
 - **HAL 的 1ms 时基改由 TIM6 提供**（`stm32h7xx_hal_timebase_tim.c` 重写 `HAL_InitTick`），
   这是 CubeMX 集成 FreeRTOS 的标准做法——否则 HAL_Delay 和内核 tick 会打架。
 - **中断优先级**：0~4 高于内核管理范围（不能调 FromISR API），5~15 可以。
-  本工程 UART/DMA 中断优先级为 5，TIM6 时基为 15。
+  全工程优先级以 X 宏表集中定义在 `h7_framework_peri_config.h`，驱动只引用
+  表展开的常量（IRQn/抢占/子优先级）；本工程 UART/DMA/TIM7 为 5，TIM6 时基为 15。
 - **OSAL 双后端**：`osal_freertos.c`（当前）实现全套接口；换回裸机时只需重新
   提供 osal_bare.c（tick/延时/临界区），上层代码零改动。
+
+## GPIO 表驱动（产品层只有数据）
+
+- `h7_framework_gpio_config.h`：X 宏引脚表（port 基址/pin/模式/上下拉/速度/
+  默认电平/有效电平/AF）+ 访问宏（`BOARD_LED_PIN` 等）；产品层纯头文件，
+  表实例由平台层 `h7_gpio.c` 展开生成（全局唯一，无多定义问题）。
+- 驱动不再出现具体引脚名：`h7_gpio_ops.init(cfg)` 按表配置；
+  UART/SPI 的复用引脚用 `h7_gpio_init_table()` 循环初始化。
+- 新增引脚只改表，驱动代码不动。
+- `PRODUCT_PERI_xxx_EN` 默认值均可 `-D` 覆盖；运行参数（波特率、DMA/环形缓冲
+  大小、消抖窗口、默认频率等）集中在 `h7_framework_peri_config.h` 参数表。
 
 ## 关键设计
 

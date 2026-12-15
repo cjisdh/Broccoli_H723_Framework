@@ -32,8 +32,8 @@ static void h7_tim_start(uint32_t hz)
 {
   h7_tim_set_hz(hz);
 
-  HAL_NVIC_SetPriority(TIM7_IRQn, 5, 0);   /* 与 UART/DMA 同级 */
-  HAL_NVIC_EnableIRQ(TIM7_IRQn);
+  HAL_NVIC_SetPriority(PRODUCT_IRQN_TIM7, PRODUCT_IRQ_PRIO_TIM7, PRODUCT_IRQ_SUB_TIM7);
+  HAL_NVIC_EnableIRQ(PRODUCT_IRQN_TIM7);
 
   HAL_TIM_Base_Start_IT(&htim7);
 }
@@ -41,7 +41,7 @@ static void h7_tim_start(uint32_t hz)
 static void h7_tim_stop(void)
 {
   HAL_TIM_Base_Stop_IT(&htim7);
-  HAL_NVIC_DisableIRQ(TIM7_IRQn);
+  HAL_NVIC_DisableIRQ(PRODUCT_IRQN_TIM7);
 }
 
 static void h7_tim_set_callback(tim_cb_t cb)
