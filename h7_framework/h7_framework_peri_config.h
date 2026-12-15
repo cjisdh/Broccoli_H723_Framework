@@ -33,6 +33,10 @@
 #define PRODUCT_PERI_IWDG_EN    1
 #endif
 
+#ifndef PRODUCT_PERI_RTC_EN
+#define PRODUCT_PERI_RTC_EN     1
+#endif
+
 /* ---- 参数表：默认值可覆盖 ----
  * 全部运行参数集中在此，各文件里不再出现散落的 #define 数字。
  * 名称                        默认值   用途（使用处） */
@@ -54,6 +58,10 @@
 
 #ifndef PRODUCT_KEY_DEBOUNCE_MS
 #define PRODUCT_KEY_DEBOUNCE_MS   20      /* 按键软件消抖窗口（bsp_key.c） */
+#endif
+
+#ifndef PRODUCT_RTC_USE_LSE
+#define PRODUCT_RTC_USE_LSE       0       /* RTC 时钟源：0=LSI（片内），1=LSE（外部 32.768kHz 晶振） */
 #endif
 
 /* ---- 中断优先级配置表（X 宏） ----

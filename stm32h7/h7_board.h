@@ -25,6 +25,7 @@
 #include "bsp_flash.h"
 #include "bsp_iwdg.h"
 #include "bsp_tim.h"
+#include "bsp_rtc.h"
 
 /* ---- 平台内部工具：各驱动 init 共用 ---- */
 void h7_gpio_clk_enable(void *port);   /* 按端口使能 GPIO 时钟（AHB4） */

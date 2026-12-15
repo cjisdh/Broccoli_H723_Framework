@@ -4,6 +4,7 @@
  */
 #include "app_monitor.h"
 #include "bsp_device.h"
+#include "bsp_rtc.h"     /* RTC 同步命令 */
 #include "bsp_init.h"
 #include "mini_bus.h"
 #include "xlog.h"
@@ -14,6 +15,55 @@
 
 static volatile uint32_t hb_comm = 0;
 
+/* 串口命令 'T'：同步 RTC 时间，格式 T + 14 位数字（yyyymmddHHMMSS）
+ * 例：T20261215174000 = 2026-12-15 17:40:00
+ * 数字解析在 bsp_rtc_parse（bsp 层纯函数），这里只做命令路由和日志 */
+static int rtc_sync_by_cmd(const uint8_t *p, uint16_t len)
+{
+  bsp_rtc_time_t t;
+
+  if (len < 15 || p[0] != 'T')
+  {
+    return 0;   /* 不是本命令 */
+  }
+  if (bsp_rtc_parse(&t, (const char *)(p + 1), (uint16_t)(len - 1)) != 0)
+  {
+    XLOGW(TAG, "rtc sync: bad format, want T + 14 digits (yyyymmddHHMMSS)");
+    return 1;
+  }
+  if (bsp_device_control("rtc", RTC_CTRL_SET_TIME, &t) == 0)
+  {
+    XLOGI(TAG, "rtc synced: %04u-%02u-%02u %02u:%02u:%02u",
+          t.year, t.month, t.day, t.hour, t.minute, t.second);
+  }
+  else
+  {
+    XLOGW(TAG, "rtc sync rejected: time out of range");
+  }
+  return 1;
+}
+
+/* 串口命令 't'：打印当前 RTC 时间 */
+static int rtc_show_by_cmd(const uint8_t *p, uint16_t len)
+{
+  bsp_rtc_time_t t;
+
+  if (len < 1 || len > 3 || p[0] != 't')
+  {
+    return 0;
+  }
+  if (bsp_device_read("rtc", 0, &t, sizeof(t)) > 0)
+  {
+    XLOGI(TAG, "rtc now: %04u-%02u-%02u %02u:%02u:%02u",
+          t.year, t.month, t.day, t.hour, t.minute, t.second);
+  }
+  else
+  {
+    XLOGW(TAG, "rtc not available");
+  }
+  return 1;
+}
+
 /* ---- mini_bus 订阅者 ---- */
 
 static void on_uart_rx(bus_topic_t topic, const void *data, uint16_t len)
@@ -22,6 +72,9 @@ static void on_uart_rx(bus_topic_t topic, const void *data, uint16_t len)
   const uint8_t *p = (const uint8_t *)data;
 
   bsp_device_write("uart", 0, p, len);   /* 简单回显 */
+
+  if (rtc_sync_by_cmd(p, len)) return;   /* 'T' 同步 RTC */
+  if (rtc_show_by_cmd(p, len)) return;   /* 't' 查看 RTC */
 
   /* 调试命令: 'f' 故意触发异常，测试 CmBacktrace */
   if (len > 0 && p[0] == 'f')

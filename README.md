@@ -64,6 +64,7 @@ h7_framework/ 产品层（当前产品，纯头文件）：h7_framework_board_co
 | flash | SPI+CS 初始化 | — | — | 按地址读 | — | READ_ID |
 | iwdg | — | 启动（不可逆） | — | — | 喂狗 | — |
 | tim | TIM 配置 | 启动（默认1kHz） | 停止 | 周期计数 | — | SET_HZ / SET_CALLBACK |
+| rtc | 时钟源/分频 | — | — | 读日历时间 | — | SET_TIME |
 | gpio | 表驱动按属性配置 | — | — | 读电平 | 写电平 | TOGGLE |
 
 - **链接期注册**：设备结构体用 `BSP_DEVICE_REGISTER` 放进 `.bsp_device_b` 段，
@@ -145,7 +146,10 @@ bsp/ 设备文件只改 include，上层零改动。
 
 - LED（PE3）每 500ms 闪烁
 - 串口打印启动日志和 Flash JEDEC ID（应为 `0x852017`）
-- 串口发什么回显什么；按 K1 打印按键事件日志
+- 串口发什么回显什么；按 K1 打印按键事件日志；发 `t` 查看 RTC 时间，
+  发 `T`+14 位数字同步时间（如 `T20261215174000`）；发 `f` 故意触发异常测试 CmBacktrace
+- 日志格式：`[系统 tick ms] [RTC 时间] [级别] 标签: 内容`
+  （RTC 未使能/未就绪时显示 `[rtc n/a]`）
 
 ## 看门狗（IWDG）
 
@@ -159,6 +163,18 @@ bsp/ 设备文件只改 include，上层零改动。
   翻转自己的心跳标志，monitor 每 500ms 检查所有任务心跳都活着才喂狗——
   单个任务卡死（哪怕中断和调度器还正常）2 秒后整机复位，比"一个高优任务定时喂狗"可靠得多。
 - 验证方法：把某个任务的循环里加 `while(1);`，观察 2 秒后串口重新打印启动日志。
+
+## RTC（实时时钟）
+
+- `stm32h7/h7_rtc.c`：时钟源由 `PRODUCT_RTC_USE_LSE` 选择，默认 LSI（片内 ~32kHz，
+  无需外部晶振，精度约 ±2%）；板子焊了 32.768kHz 晶振就改成 1 用 LSE。
+- 备用域（VBAT）有电时跨复位走时；`HAL_RTC_Init` 只重配分频不清时间，上电 init 不丢时间。
+- 读时间：`bsp_device_read("rtc", 0, &t, sizeof(t))`（`bsp_rtc_time_t`，完整年份）；
+  设时间：`bsp_device_control("rtc", RTC_CTRL_SET_TIME, &t)`。
+- 串口同步（app_comm）：发 `T` + 14 位数字设置时间（如 `T20261215174000`），
+  发 `t` 打印当前 RTC 时间。数字字符串解析是 RTC 领域的纯转换，
+  收在 `bsp_rtc_parse()`（bsp_rtc.c），命令路由和日志留在 app 层。
+- 星期字段不维护（HAL 侧固定占位），需要时按日期自行推算。
 
 ## CmBacktrace（异常追踪）
 
