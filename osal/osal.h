@@ -48,6 +48,7 @@ int32_t      osal_mutex_unlock(osal_mutex_t mutex);
 /* ---- 消息队列 ---- */
 osal_queue_t osal_queue_create(uint32_t msg_size, uint32_t depth);
 int32_t      osal_queue_send(osal_queue_t q, const void *msg, uint32_t timeout_ms);
+int32_t      osal_queue_send_isr(osal_queue_t q, const void *msg);   /* 中断中发送（不等待） */
 int32_t      osal_queue_recv(osal_queue_t q, void *msg, uint32_t timeout_ms);
 
 #endif

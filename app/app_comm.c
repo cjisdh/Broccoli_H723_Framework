@@ -1,12 +1,20 @@
 /**
  * @file app_comm.c
- * @brief 通信任务：串口/按键数据经 mini_bus 分发；含调试命令 'f'（故意触发异常）
+ * @brief 通信应用：控制台调试命令（裸字节）+ COMM 端点（总线消息本地消费）
+ *
+ * 数据通路：
+ *   串口裸字节 -> UART 链路层（msgbus_link_uart）判定不属于任何帧
+ *              -> 控制台回调 console_byte -> 调试命令（t/T/s/f）+ 回显
+ *   串口协议帧 -> 链路层重组校验 -> 注入总线 -> 路由器分发
+ *              -> dst 是本板 COMM -> comm_handler
+ *   按键按下  -> comm_task 轮询 -> msgbus_post(KEY -> COMM) -> comm_handler
  */
 #include "app_monitor.h"
 #include "bsp_device.h"
 #include "bsp_rtc.h"     /* RTC 同步命令 */
 #include "bsp_init.h"
-#include "mini_bus.h"
+#include "msgbus.h"
+#include "msgbus_link_uart.h"
 #include "xlog.h"
 #include "osal.h"
 #include <stddef.h>
@@ -48,7 +56,7 @@ static int rtc_show_by_cmd(const uint8_t *p, uint16_t len)
 {
   bsp_rtc_time_t t;
 
-  if (len < 1 || len > 3 || p[0] != 't')
+  if (len < 1 || len > 3 || p[0] != 't')   /* 容忍结尾 \r\n */
   {
     return 0;
   }
@@ -64,64 +72,109 @@ static int rtc_show_by_cmd(const uint8_t *p, uint16_t len)
   return 1;
 }
 
-/* ---- mini_bus 订阅者 ---- */
+/* ---- 控制台：链路层转来的裸字节，逐字节解析调试命令 ----
+ * 'T' 是 15 字节命令（T + 14 位数字），需要跨字节累积；
+ * 其余是单字节命令，收到即执行 */
 
-static void on_uart_rx(bus_topic_t topic, const void *data, uint16_t len)
+#define CONSOLE_T_CMD_LEN  15   /* 'T' + 14 位数字 */
+
+static uint8_t s_tbuf[CONSOLE_T_CMD_LEN];
+static uint8_t s_tcnt = 0;
+
+static void console_byte(uint8_t b)
 {
-  (void)topic;
-  const uint8_t *p = (const uint8_t *)data;
+  bsp_device_write("uart", 0, &b, 1);   /* 回显（裸发，不走帧） */
 
-  bsp_device_write("uart", 0, p, len);   /* 简单回显 */
-
-  if (rtc_sync_by_cmd(p, len)) return;   /* 'T' 同步 RTC */
-  if (rtc_show_by_cmd(p, len)) return;   /* 't' 查看 RTC */
-
-  /* 调试命令: 'f' 故意触发异常，测试 CmBacktrace */
-  if (len > 0 && p[0] == 'f')
+  /* 'T' 命令累积中 */
+  if (s_tcnt > 0)
   {
+    if (b == '\r' || b == '\n')
+    {
+      s_tcnt = 0;   /* 提前回车：放弃本次输入 */
+      return;
+    }
+    s_tbuf[s_tcnt++] = b;
+    if (s_tcnt >= CONSOLE_T_CMD_LEN)
+    {
+      rtc_sync_by_cmd(s_tbuf, CONSOLE_T_CMD_LEN);
+      s_tcnt = 0;
+    }
+    return;
+  }
+
+  switch (b)
+  {
+  case 'T':
+    s_tbuf[0] = 'T';
+    s_tcnt = 1;
+    break;
+
+  case 't':
+    rtc_show_by_cmd(&b, 1);
+    break;
+
+  case 's':   /* 手动查总线 + 链路统计（不等 10s 周期上报） */
+    msgbus_stats_report();
+    msgbus_link_uart_stats();
+    break;
+
+  case 'f':   /* 故意触发异常，测试 CmBacktrace */
     XLOGW(TAG, "trigger fault on purpose...");
     osal_delay_ms(20);   /* 等日志发完 */
     *(volatile uint32_t *)0x60000000 = 0xDEAD;   /* 未使能的 FMC 地址 -> 总线异常 */
+    break;
+
+  default:
+    break;
   }
 }
 
-static void on_key(bus_topic_t topic, const void *data, uint16_t len)
+/* ---- 总线端点 ---- */
+
+/* COMM 端点：本地消费。按 cmd 分发（不认识的 cmd 返回 -1，总线统一上报） */
+static int32_t comm_handler(const msgbus_msg_t *msg)
 {
-  (void)topic; (void)data; (void)len;
-  XLOGI(TAG, "K1 pressed");
+  switch (msg->cmd)
+  {
+  case MSGBUS_CMD_DATA:
+    if (MSGBUS_ADDR_EP(msg->src) == MSGBUS_EP_KEY)
+    {
+      XLOGI(TAG, "K1 pressed");
+      return 0;
+    }
+    /* 其它来源（含跨板）：打印来源地址和首字节，验证总线回路 */
+    XLOGI(TAG, "rx from board 0x%02X ep %u, len %u",
+          MSGBUS_ADDR_BOARD(msg->src), (unsigned)MSGBUS_ADDR_EP(msg->src), msg->len);
+    return 0;
+
+  default:
+    return -1;   /* 未知 cmd：总线上报 "not handled" */
+  }
 }
 
-/* ---- 任务 ---- */
-
+/* ---- 采集任务：轮询按键，有事件就投进总线 ----
+ * 串口接收已由 UART 链路层任务接管，这里不再读串口 */
 static void comm_task(void *arg)
 {
-  uint8_t buf[64];
   (void)arg;
 
   while (1)
   {
     if (bsp_device_read("key", 0, NULL, 0) == 1)
     {
-      bus_publish(BUS_TOPIC_KEY, NULL, 0);
+      msgbus_post(MSGBUS_EP_KEY, MSGBUS_EP_COMM, MSGBUS_CMD_DATA, NULL, 0);
     }
-
-    int32_t n = bsp_device_read("uart", 0, buf, sizeof(buf));
-    if (n > 0)
-    {
-      bus_publish(BUS_TOPIC_UART_RX, buf, (uint16_t)n);
-    }
-
     hb_comm++;
     osal_delay_ms(5);
   }
 }
 
-/* 自动初始化（level 4 APP）：open 使能串口接收 + 订阅主题 + 注册心跳 + 创建任务 */
+/* 自动初始化（level 4 APP）：注册 COMM 端点 + 控制台回调 + 注册心跳 + 创建任务。
+ * 串口 open（使能接收）和 UART 端点注册在链路层 init（level 3）里 */
 static int app_comm_init(void)
 {
-  bsp_device_open("uart");  /* open = 使能接收（硬件配置见 h7_uart.c） */
-  bus_subscribe(BUS_TOPIC_UART_RX, on_uart_rx);
-  bus_subscribe(BUS_TOPIC_KEY, on_key);
+  msgbus_register(MSGBUS_EP_COMM, comm_handler);
+  msgbus_link_uart_set_console_cb(console_byte);
   app_monitor_register(&hb_comm);
   osal_task_create("comm", comm_task, NULL, 1024, 3);
   return 0;

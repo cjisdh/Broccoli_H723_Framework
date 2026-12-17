@@ -506,9 +506,19 @@
               <FilePath>../../service/ring_buf.c</FilePath>
             </File>
             <File>
-              <FileName>mini_bus.c</FileName>
+              <FileName>crc16.c</FileName>
               <FileType>1</FileType>
-              <FilePath>../../service/mini_bus.c</FilePath>
+              <FilePath>../../service/crc16.c</FilePath>
+            </File>
+            <File>
+              <FileName>msgbus.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../service/msgbus.c</FilePath>
+            </File>
+            <File>
+              <FileName>msgbus_link_uart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../service/msgbus_link_uart.c</FilePath>
             </File>
             <File>
               <FileName>xlog.c</FileName>

@@ -141,6 +141,14 @@ int32_t osal_queue_send(osal_queue_t q, const void *msg, uint32_t timeout_ms)
   return (xQueueSend((QueueHandle_t)q, msg, ticks) == pdTRUE) ? 0 : -1;
 }
 
+int32_t osal_queue_send_isr(osal_queue_t q, const void *msg)
+{
+  BaseType_t higher_woken = pdFALSE;
+  BaseType_t ret = xQueueSendFromISR((QueueHandle_t)q, msg, &higher_woken);
+  portYIELD_FROM_ISR(higher_woken);
+  return (ret == pdTRUE) ? 0 : -1;
+}
+
 int32_t osal_queue_recv(osal_queue_t q, void *msg, uint32_t timeout_ms)
 {
   TickType_t ticks = (timeout_ms == OSAL_WAIT_FOREVER) ? portMAX_DELAY

@@ -28,7 +28,10 @@ stm32h7/     平台层：h7_uart/flash/tim/gpio，HAL 句柄、DMA 通道、
              （引脚分配在产品层 h7_framework_gpio_config.h 的引脚表，驱动按表循环初始化），
              每个文件末尾导出一张 ops 表，并注册自己的硬件 initcall
 osal/        OS 抽象层：当前为 FreeRTOS 后端（任务/信号量/互斥量/队列全套接口）
-service/     中间件：ring_buf（环形缓冲）、mini_bus（发布订阅消息总线）、xlog（日志）
+service/     中间件：ring_buf（环形缓冲）、msgbus（消息总线：统一编址+队列+
+             路由表+路由任务）、msgbus_link_uart（UART 链路层：线上帧协议+
+             ACK 重传+心跳）、xlog（日志）
+tools/       PC 侧工具：msgbus_pc.py（模拟对端板，测试链路层协议）
 app/         业务层：每个任务一个文件（app_led/app_comm/app_monitor），
              只允许调用 service/osal/bsp
 Middlewares/ FreeRTOS V10.3.1 内核（GCC ARM_CM7/r0p1 移植层 + heap_4）+ CmBacktrace
@@ -131,9 +134,21 @@ bsp/ 设备文件只改 include，上层零改动。
   AXI SRAM 起始 4KB，MPU Region2 标为 Non-Cacheable，不需要手动维护 D-Cache。
   注意 DMA1/DMA2 访问不了 DTCM，DMA buffer 别放默认数据区。
 - **串口接收**：`HAL_UARTEx_ReceiveToIdle_DMA` + 空闲中断 → 中断里搬进环形缓冲，
-  主循环取出后经 mini_bus 发布，收发与解析解耦。
-- **mini_bus**：发布/订阅，topic 解耦模块。后续接"上位机协议"时，
-  只需新增一个帧解析模块订阅 `BUS_TOPIC_UART_RX`。
+  UART 链路层任务取出后做帧重组，收发与解析解耦。
+- **msgbus 消息总线**：地址 = 板号 + 端点号（`msgbus_addr_t`），端点用 X-macro
+  表登记（`MSGBUS_EP_TABLE`，枚举和日志名字同源生成）。投递方把消息打包成帧
+  （`[dst][src][cmd][ctrl][len][payload][crc16]`）入队；路由器任务（level 3
+  自动创建）用专属解码缓冲区解码 + CRC 校验后按目的地址分发——dst 是本板就调
+  本地端点处理函数，是外板就查路由表（`msgbus_route_add`）交给出口链路层。
+  异常统一上报：坏帧（长度/CRC 错）、端点未注册、跨板无路由、cmd 未被处理
+  （回调返回非 0）。投递方只入队不执行，中断与业务解耦。
+  每 60s（`MSGBUS_STATS_PERIOD_MS`）按端点统计上报 tx/rx/drop 字节与帧数，
+  串口发 `s` 可立即查询。
+- **UART 链路层**（`msgbus_link_uart.c`）：线上帧 = 同步头 `0xAA 0x55` + 总线帧，
+  接收状态机支持半包续拼、粘包切分；不属于帧的裸字节（人敲的调试命令）转给
+  控制台回调，调试命令和协议帧在同一串口共存。带 `NEED_ACK` 的消息走
+  seq + ACK + 超时重传（300ms × 3 次，4 个在途槽位）；每 60s 发心跳帧，
+  180s 收不到对端任何帧判链路 down。PC 侧用 `tools/msgbus_pc.py` 模拟对端板测试。
 
 ## 使用
 
@@ -147,7 +162,10 @@ bsp/ 设备文件只改 include，上层零改动。
 - LED（PE3）每 500ms 闪烁
 - 串口打印启动日志和 Flash JEDEC ID（应为 `0x852017`）
 - 串口发什么回显什么；按 K1 打印按键事件日志；发 `t` 查看 RTC 时间，
-  发 `T`+14 位数字同步时间（如 `T20261215174000`）；发 `f` 故意触发异常测试 CmBacktrace
+  发 `T`+14 位数字同步时间（如 `T20261215174000`）；发 `s` 立即打印总线+
+  链路统计；发 `f` 故意触发异常测试 CmBacktrace
+- 上电约 3 分钟后若没接对端，会打一次 `link: peer board 0x02 lost`（UART 链路
+  心跳超时，属正常现象）；跑 `tools/msgbus_pc.py` 模拟对端板后显示 online
 - 日志格式：`[系统 tick ms] [RTC 时间] [级别] 标签: 内容`
   （RTC 未使能/未就绪时显示 `[rtc n/a]`）
 
