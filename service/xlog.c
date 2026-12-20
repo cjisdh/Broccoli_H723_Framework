@@ -30,7 +30,7 @@ static void log_send(char *buf, int n, uint32_t size)
   if (n > (int)size - 3) n = (int)size - 3;
   buf[n++] = '\r';
   buf[n++] = '\n';
-  bsp_device_write("uart", 0, (const uint8_t *)buf, (uint32_t)n);
+  bsp_device_write("uart1", 0, (const uint8_t *)buf, (uint32_t)n);
 }
 
 int xlog_init(void)

@@ -18,6 +18,7 @@
 #include "msgbus.h"
 #include "bsp_device.h"
 #include "bsp_init.h"
+#include "h7_framework_peri_config.h"
 #include "crc16.h"
 #include "osal.h"
 #include <string.h>
@@ -27,7 +28,7 @@
 #define LINK_SYNC_LEN     2
 #define LINK_WIRE_MAX     (LINK_SYNC_LEN + MSGBUS_FRAME_MAX)
 
-#define LINK_TASK_STACK   1024
+#define LINK_TASK_STACK   512
 #define LINK_TASK_PRIO    3
 #define LINK_POLL_MS      5
 #define LINK_STATS_PERIOD_MS  60000
@@ -125,7 +126,7 @@ static uint32_t link_wire_send(msgbus_addr_t dst, msgbus_addr_t src,
   buf[n++] = (uint8_t)(crc & 0xFF);
   buf[n++] = (uint8_t)(crc >> 8);
 
-  bsp_device_write("uart", 0, buf, n);
+  bsp_device_write("uart1", 0, buf, n);
   return n;
 }
 
@@ -303,9 +304,17 @@ static void rx_feed(uint8_t b)
       s_hdr_cnt = 0;
       s_state = RX_HDR;
     }
-    else if (b != LINK_SYNC0)
+    else if (b == LINK_SYNC0)
     {
-      /* 0xAA 后面不是 0x55：两个字节都不是帧，都交控制台 */
+      /* 连续 0xAA：上一字节不是同步头的一部分，补交控制台后继续等 0x55 */
+      if (s_console_cb != NULL)
+      {
+        s_console_cb(LINK_SYNC0);
+      }
+    }
+    else
+    {
+      /* 0xAA 后面不是 0x55：两个字节都不属于帧，都交控制台 */
       if (s_console_cb != NULL)
       {
         s_console_cb(LINK_SYNC0);
@@ -313,7 +322,6 @@ static void rx_feed(uint8_t b)
       }
       s_state = RX_SYNC0;
     }
-    /* b == 0xAA：可能是真正的同步头起点，继续等 0x55 */
     break;
 
   case RX_HDR:
@@ -420,37 +428,44 @@ void msgbus_link_uart_stats(void)
 
 static void link_task(void *arg)
 {
-  uint8_t  buf[64];
+  static uint8_t buf[PRODUCT_UART_RX_RB_SIZE];   /* 静态：不占任务栈 */
   uint32_t last_hb    = osal_tick_get();
   uint32_t last_stats = osal_tick_get();
   (void)arg;
 
   while (1)
   {
-    int32_t n = bsp_device_read("uart", 0, buf, sizeof(buf));
-    uint32_t now;
+    uint32_t t0 = osal_tick_get();
+
+    int32_t n = bsp_device_read("uart1", 0, buf, sizeof(buf));
 
     for (int32_t i = 0; i < n; i++)
     {
       rx_feed(buf[i]);
     }
 
-    now = osal_tick_get();
-    retry_poll(now);
-    link_state_poll(now);
+    retry_poll(t0);
+    link_state_poll(t0);
 
-    if ((now - last_hb) >= MSGBUS_LINK_HB_PERIOD_MS)
+    if ((t0 - last_hb) >= MSGBUS_LINK_HB_PERIOD_MS)
     {
       hb_send();
-      last_hb = now;
+      last_hb = t0;
     }
-    if ((now - last_stats) >= LINK_STATS_PERIOD_MS)
+    if ((t0 - last_stats) >= LINK_STATS_PERIOD_MS)
     {
       msgbus_link_uart_stats();
-      last_stats = now;
+      last_stats = t0;
     }
 
-    osal_delay_ms(LINK_POLL_MS);
+    /* 固定周期唤醒：扣掉本轮处理耗时，只睡剩余时间 */
+    {
+      uint32_t elapsed = osal_tick_get() - t0;
+      if (elapsed < LINK_POLL_MS)
+      {
+        osal_delay_ms(LINK_POLL_MS - elapsed);
+      }
+    }
   }
 }
 
@@ -458,7 +473,7 @@ static void link_task(void *arg)
  * 只操作静态表 + open 设备 + 建任务，与 msgbus_init 同层无序要求 ---- */
 static int msgbus_link_uart_init(void)
 {
-  bsp_device_open("uart");   /* open = 使能接收（DMA + 空闲中断） */
+  bsp_device_open("uart1");
   msgbus_register(MSGBUS_EP_UART, link_tx);
   msgbus_route_add(MSGBUS_LINK_PEER_BOARD, MSGBUS_EP_UART);
   osal_task_create("mlink", link_task, NULL, LINK_TASK_STACK, LINK_TASK_PRIO);

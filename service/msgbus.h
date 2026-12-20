@@ -76,6 +76,7 @@ typedef uint16_t msgbus_addr_t;
   X(TIM,   "TIM")                             \
   X(RTC,   "RTC")                             \
   X(IWDG,  "IWDG")                            \
+  X(GPS,   "GPS")                             \
   X(UART,  "UART")  /* ---- 对外通信口 ---- */ \
   X(SPI,   "SPI")                             \
   X(I2C,   "I2C")                             \

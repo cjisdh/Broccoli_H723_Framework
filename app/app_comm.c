@@ -83,7 +83,7 @@ static uint8_t s_tcnt = 0;
 
 static void console_byte(uint8_t b)
 {
-  bsp_device_write("uart", 0, &b, 1);   /* 回显（裸发，不走帧） */
+  bsp_device_write("uart1", 0, &b, 1);   /* 回显（裸发，不走帧） */
 
   /* 'T' 命令累积中 */
   if (s_tcnt > 0)

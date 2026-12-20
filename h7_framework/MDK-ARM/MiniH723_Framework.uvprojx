@@ -525,6 +525,11 @@
               <FileType>1</FileType>
               <FilePath>../../service/xlog.c</FilePath>
             </File>
+            <File>
+              <FileName>nmea.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../service/nmea.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -544,6 +549,11 @@
               <FileName>app_monitor.c</FileName>
               <FileType>1</FileType>
               <FilePath>../../app/app_monitor.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_gps.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../app/app_gps.c</FilePath>
             </File>
           </Files>
         </Group>

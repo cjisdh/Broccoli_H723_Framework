@@ -2,31 +2,27 @@
 #define __BSP_UART_H
 
 #include "bsp_device.h"
+#include "h7_framework_peri_config.h"
 
-/**
- * 调试串口设备语义（流设备，pos 忽略）：
- *   open()  注册接收回调到平台层并使能接收（DMA + 空闲中断）
+/* UART 设备类（流设备，pos 忽略）：
+ *   open()  注册 RX 回调并使能接收
  *   close() 停止接收
- *   read()  从接收环形缓冲读取，返回实际字节数，无数据返回 0
- *   write() 阻塞发送，返回发送的字节数
- *   printf 已重定向到此设备（平台层 h7_uart.c 实现）
- */
+ *   read()  从 RX 环形缓冲读，返回实际字节数（无数据返回 0）
+ *   write() 阻塞发送，返回发送字节数
+ * 同一实现注册多个实例（实例表见 bsp_uart.c），每路串口一项。 */
 
-/* ---- 平台 ops 契约（只依赖 <stdint.h>，不含 HAL 类型） ----
- * 平台层只提供协议层能力：使能/失能接收、原始发送、RX 事件上抛。
- * 环形缓冲等"功能代码"在 bsp 设备层（bsp_uart.c）。 */
-
-/* RX 事件回调：平台层收到原始数据时上抛（由 bsp 设备层注册） */
 typedef void (*uart_rx_cb_t)(const uint8_t *data, uint32_t len);
 
 typedef struct {
-  void    (*rx_start)(void);  /* 使能接收（DMA + 空闲中断） */
-  void    (*rx_stop)(void);   /* 停止接收 */
-  void    (*write)(const uint8_t *buf, uint32_t len);
-  void    (*set_rx_callback)(uart_rx_cb_t cb);  /* 注册 RX 事件回调 */
+  void (*rx_start)(void);
+  void (*rx_stop)(void);
+  void (*write)(const uint8_t *buf, uint32_t len);
+  void (*set_rx_callback)(uart_rx_cb_t cb);
 } bsp_uart_ops_t;
 
-/* 平台实例：stm32h7/h7_uart.c 提供 */
-extern const bsp_uart_ops_t h7_uart_ops;
+extern const bsp_uart_ops_t h7_uart1_ops;   /* 设备 "uart1"，调试口 */
+#if PRODUCT_PERI_GPS_EN
+extern const bsp_uart_ops_t h7_uart3_ops;  /* 设备 "uart3" */
+#endif
 
 #endif /* __BSP_UART_H */

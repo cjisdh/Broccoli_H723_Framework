@@ -1,66 +1,100 @@
-/**
- * @file bsp_uart.c
- * @brief 串口设备：open/close 使能/失能接收；接收环形缓冲等"功能代码"在本层
- *
- * 平台层（h7_uart.c）只放协议层：硬件配置、DMA/中断、原始收发，
- * 收到数据通过回调上抛；本文件持有环形缓冲，回调里写入，read() 读出。
- *
- * 槽位语义（流设备，pos 忽略）：
- *   open()   使能接收（DMA + 空闲中断）
- *   close()  停止接收
- *   read()   从环形缓冲读数据，返回实际字节数
- *   write()  阻塞发送
- */
-#include "bsp_uart.h"   /* 含平台 ops 契约（实例绑定），NULL 经 bsp_device.h 提供 */
-#include "h7_framework_peri_config.h"   /* PRODUCT_UART_RX_RB_SIZE */
+/* UART 设备类：一份实现 + 实例表。加一路串口 = 平台层提供 ops + 表里加一行。 */
+
+#include "bsp_uart.h"
 #include "ring_buf.h"
 
-/* 接收环形缓冲：平台层回调里写入，read() 读出。CPU 侧缓冲放普通 RAM 即可 */
-static uint8_t    s_uart_rx_rb_mem[PRODUCT_UART_RX_RB_SIZE];
-/* 直接静态初始化，无需 init 函数：head/tail 归零即空 */
-static ring_buf_t s_uart_rx_rb = { s_uart_rx_rb_mem, PRODUCT_UART_RX_RB_SIZE, 0, 0 };
+/* ---- 实例各自的 RX 环形缓冲与回调 ---- */
 
-static const bsp_uart_ops_t *uart_ops(const bsp_device_t *dev)
-{
-  return (const bsp_uart_ops_t *)dev->platform;
-}
+static uint8_t    s_uart_rb_mem[PRODUCT_UART_RX_RB_SIZE];
+static ring_buf_t s_uart_rb = { s_uart_rb_mem, PRODUCT_UART_RX_RB_SIZE, 0, 0 };
 
-/* 平台层 DMA 空闲中断上抛的原始数据，写入环形缓冲 */
 static void uart_on_rx(const uint8_t *data, uint32_t len)
 {
-  ring_buf_write(&s_uart_rx_rb, data, len);
+  ring_buf_write(&s_uart_rb, data, len);
 }
+
+#if PRODUCT_PERI_GPS_EN
+static uint8_t    s_gps_rb_mem[PRODUCT_GPS_UART_RX_RB_SIZE];
+static ring_buf_t s_gps_rb = { s_gps_rb_mem, PRODUCT_GPS_UART_RX_RB_SIZE, 0, 0 };
+
+static void gps_on_rx(const uint8_t *data, uint32_t len)
+{
+  ring_buf_write(&s_gps_rb, data, len);
+}
+#endif
+
+/* ---- 实例表：设备名 | 平台 ops | RX 环形缓冲 | RX 回调 ---- */
+
+typedef struct {
+  const char           *name;
+  const bsp_uart_ops_t *ops;
+  ring_buf_t           *rb;
+  uart_rx_cb_t          rx_cb;
+} uart_inst_t;
+
+static const uart_inst_t s_inst[] = {
+  { "uart1", &h7_uart1_ops, &s_uart_rb, uart_on_rx },
+#if PRODUCT_PERI_GPS_EN
+  { "uart3", &h7_uart3_ops, &s_gps_rb,  gps_on_rx  },
+#endif
+};
+
+#define UART_INST_COUNT  (sizeof(s_inst) / sizeof(s_inst[0]))
+
+/* 设备结构体的 platform 槽存 ops 指针，据此反查实例 */
+static const uart_inst_t *inst_of(const bsp_device_t *dev)
+{
+  for (uint32_t i = 0; i < UART_INST_COUNT; i++)
+  {
+    if (s_inst[i].ops == (const bsp_uart_ops_t *)dev->platform)
+    {
+      return &s_inst[i];
+    }
+  }
+  return NULL;
+}
+
+/* ---- 槽位实现（全部实例共用） ---- */
 
 static int32_t uart_open(const bsp_device_t *dev)
 {
-  /* 把本层的接收回调注册给平台层，之后平台层每收到原始数据就上抛到这里 */
-  uart_ops(dev)->set_rx_callback(uart_on_rx);
-  uart_ops(dev)->rx_start();
+  const uart_inst_t *in = inst_of(dev);
+  if (in == NULL) return -1;
+  in->ops->set_rx_callback(in->rx_cb);
+  in->ops->rx_start();
   return 0;
 }
 
 static int32_t uart_close(const bsp_device_t *dev)
 {
-  uart_ops(dev)->rx_stop();
+  const uart_inst_t *in = inst_of(dev);
+  if (in == NULL) return -1;
+  in->ops->rx_stop();
   return 0;
 }
 
 static int32_t uart_read(const bsp_device_t *dev, uint32_t pos, void *buf, uint32_t size)
 {
-  (void)dev; (void)pos;
-  return (int32_t)ring_buf_read(&s_uart_rx_rb, (uint8_t *)buf, size);
+  const uart_inst_t *in = inst_of(dev);
+  (void)pos;
+  if (in == NULL) return -1;
+  return (int32_t)ring_buf_read(in->rb, (uint8_t *)buf, size);
 }
 
 static int32_t uart_write(const bsp_device_t *dev, uint32_t pos, const void *buf, uint32_t size)
 {
+  const uart_inst_t *in = inst_of(dev);
   (void)pos;
-  uart_ops(dev)->write((const uint8_t *)buf, size);
+  if (in == NULL) return -1;
+  in->ops->write((const uint8_t *)buf, size);
   return (int32_t)size;
 }
 
-BSP_DEVICE_REGISTER(s_uart_device) = {
-  .name     = "uart",
-  .platform = &h7_uart_ops,
+/* ---- 实例注册（链接期进注册表） ---- */
+
+BSP_DEVICE_REGISTER(s_uart1_device) = {
+  .name     = "uart1",
+  .platform = &h7_uart1_ops,
   .open     = uart_open,
   .close    = uart_close,
   .read     = uart_read,
@@ -68,3 +102,14 @@ BSP_DEVICE_REGISTER(s_uart_device) = {
   .control  = NULL,
 };
 
+#if PRODUCT_PERI_GPS_EN
+BSP_DEVICE_REGISTER(s_uart3_device) = {
+  .name     = "uart3",
+  .platform = &h7_uart3_ops,
+  .open     = uart_open,
+  .close    = uart_close,
+  .read     = uart_read,
+  .write    = uart_write,
+  .control  = NULL,
+};
+#endif
