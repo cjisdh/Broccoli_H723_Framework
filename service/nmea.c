@@ -1,4 +1,6 @@
 #include "nmea.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include <string.h>
 
 #define NMEA_LINE_MAX   96   /* NMEA 单行最长 82 字节，留余量 */
@@ -284,5 +286,8 @@ void nmea_feed(uint8_t b)
 
 void nmea_get(nmea_data_t *out)
 {
-  if (out) *out = s_data;
+  if (!out) return;
+  taskENTER_CRITICAL();
+  *out = s_data;
+  taskEXIT_CRITICAL();
 }

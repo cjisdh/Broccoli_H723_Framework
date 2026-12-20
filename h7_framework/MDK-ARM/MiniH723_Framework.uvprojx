@@ -450,6 +450,11 @@
               <FileType>1</FileType>
               <FilePath>../../bsp/bsp_rtc.c</FilePath>
             </File>
+            <File>
+              <FileName>bsp_lcd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../bsp/bsp_lcd.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -484,6 +489,11 @@
               <FileName>h7_rtc.c</FileName>
               <FileType>1</FileType>
               <FilePath>../../stm32h7/h7_rtc.c</FilePath>
+            </File>
+            <File>
+              <FileName>h7_lcd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../stm32h7/h7_lcd.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -530,6 +540,11 @@
               <FileType>1</FileType>
               <FilePath>../../service/nmea.c</FilePath>
             </File>
+            <File>
+              <FileName>lcd_font.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../service/lcd_font.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -554,6 +569,11 @@
               <FileName>app_gps.c</FileName>
               <FileType>1</FileType>
               <FilePath>../../app/app_gps.c</FilePath>
+            </File>
+            <File>
+              <FileName>app_lcd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../app/app_lcd.c</FilePath>
             </File>
           </Files>
         </Group>
